@@ -9,7 +9,7 @@
  *   - no letter of any line, in any language, lands on a pixel of the
  *     animation that is not its ground, on any frame that can be up then
  *     (the Pixel 2's loop in both themes, the Brick's and the Smart Pro's
- *     last frame);
+ *     last frame, which is the P281's too);
  *   - drawn, changed, taken away: the frame is its own again to the pixel,
  *     the tester's view too, and the rows it says changed cover every pixel
  *     that did;
@@ -112,6 +112,10 @@ static const handheld HANDHELDS[] = {
 	{ "brick", "brick", PKG "frames-brick.bin", "brick", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "brick-light", "brick", PKG "frames-brick-light.bin", "brick", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
 	{ "smartpro", "smartpro", PKG "smartpro/frames.bin", "smartpro", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	/* The P281's: the Smart Pro's 1280x720 animation, the HDMI mode's size,
+	 * and no light set (board/p281/p281.config): one theme whatever the
+	 * choice, splash.c's fallback for a size with no light frames */
+	{ "p281", "p281", PKG "smartpro/frames.bin", "smartpro", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	/* The R36S's: the Pixel 2's turned back to its 640x480 landscape panel
 	 * (make-splash-frames.py --r36s), with the Pixel 2's lines (splash.mk's
 	 * SPLASH_SLOW = px2), in both themes */
