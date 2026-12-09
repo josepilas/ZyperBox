@@ -1,13 +1,16 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Wraps the P281's U-Boot into Amlogic's FIP format, the second half of
 # make p281-bootloader: the second half because Amlogic's SoCs read their
 # first stage as a firmware image package the BL1 in the boot ROM verifies,
 # and the keys and tools that make it are Amlogic's own. LibreELEC's
 # amlogic-boot-fip carries them for every board the community runs (pinned
-# here, hash-checked), under a license that lets it be redistributed
-# (plastron/THIRD-PARTY.md); it is what LibreELEC, Armbian and CoreELEC all
-# build with, and U-Boot's own documentation points at it
-# (docs.u-boot.org, "Pre-Generated FIP File Repo").
+# here, hash-checked), but its license is not an open-source one: it is
+# Amlogic confidential under an SLA and forbids redistribution without
+# written permission (plastron/THIRD-PARTY.md, LICENSING.md). It is what
+# LibreELEC, Armbian and CoreELEC build with, and U-Boot's own documentation
+# points at it (docs.u-boot.org, "Pre-Generated FIP File Repo"). This script
+# uses it for a local build; nothing it makes may be committed or published.
 #
 # The P212's fileset, not a P281's: there is no P281 fileset in the repo,
 # and none is needed - on GXL the signing is the SoC's, and the one part
@@ -35,11 +38,16 @@ FIP_SHA256=9861d28d2420d86b463533c13e2a78cafdf5fda8d68bbe3cc71a87d9376431bd
 WORK=/work/p281-bootloader
 FIP=$WORK/amlogic-boot-fip
 
-# The tools of the base container this script runs in: python3 for
-# acs_tool.py (which patches the DDR layout into BL2), xxd and openssl for
-# Amlogic's encryptor, and make, which drives it all (build-fip.sh)
-command -v python3 > /dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 openssl xxd; }
-command -v xxd > /dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends xxd; }
+# The tools the base container this script runs in needs: python3 for
+# acs_tool.py (which patches the DDR layout into BL2), make for build-fip.sh,
+# and wget for the FIP tarball. The FIP's README lists the rest for GXL -
+# sh, readlink, mktemp, cat, dd - and bare Debian has them. Install what is
+# missing; openssl, stat and xxd are only for the S4, S7D and T7 boards.
+if ! command -v make > /dev/null || ! command -v python3 > /dev/null || \
+	! command -v wget > /dev/null; then
+	apt-get update -qq
+	apt-get install -y -qq --no-install-recommends make python3 wget ca-certificates
+fi
 
 mkdir -p "$WORK" /work/dl
 tarball=/work/dl/amlogic-boot-fip-$FIP_COMMIT.tar.gz

@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         bzip2 gzip xz-utils \
         python3-dev python3-pyelftools python3-setuptools swig \
         libgnutls28-dev uuid-dev \
+        gcc-aarch64-linux-gnu \
     && rm -rf /var/lib/apt/lists/*
 
 # Buildroot refuses to run as root

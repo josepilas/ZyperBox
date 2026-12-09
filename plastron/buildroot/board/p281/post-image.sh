@@ -1,22 +1,26 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Assemble out/p281-sdcard.img: the Pixel 2's way (board/px2/post-image.sh),
 # with the P281's own bootloader, boot script, device trees and boot
 # partition. The bootloader is mainline U-Boot in Amlogic's FIP form, made
 # by make p281-bootloader (scripts/build-p281-bootloader.sh,
-# scripts/pack-p281-bootloader.sh) and committed beside this script, as the
-# Brick's and the Pixel 2's are. Whether it starts a box is the first thing
+# scripts/pack-p281-bootloader.sh) into the build volume's p281-bootloader.
+# It is not committed beside this script, as the Brick's and the Pixel 2's
+# are: its FIP half is Amlogic confidential under an SLA and may not be
+# redistributed (LICENSING.md). Whether it starts a box is the first thing
 # a test card tells (docs/devices/p281.md, "The bootloader").
 set -eu
 BOARD_DIR=$(dirname "$0")
+BOOTLOADER=${P281_BOOTLOADER:-/work/p281-bootloader/u-boot-p281.bin}
 
-if [ ! -f "$BOARD_DIR/bootloader/u-boot-p281.bin" ]; then
-	echo "post-image: no $BOARD_DIR/bootloader/u-boot-p281.bin: the P281's" \
-		"bootloader is mainline U-Boot wrapped into Amlogic's FIP format," \
-		"which plastron doesn't include (make p281-bootloader builds it from" \
-		"source and puts it there)" >&2
+if [ ! -f "$BOOTLOADER" ]; then
+	echo "post-image: no $BOOTLOADER: make p281-bootloader first. The" \
+		"P281's first stage is mainline U-Boot wrapped into Amlogic's FIP" \
+		"format, whose source is Amlogic confidential under an SLA and may" \
+		"not be committed or redistributed (LICENSING.md)." >&2
 	exit 1
 fi
-cp "$BOARD_DIR/bootloader/u-boot-p281.bin" "$BINARIES_DIR/"
+cp "$BOOTLOADER" "$BINARIES_DIR/"
 cp "$BOARD_DIR/p281-boot.txt" "$BINARIES_DIR/"
 # boot.scr (with the P281's own tail, board/p281/boot-slots.cmd),
 # bootstate.txt, genimage, and root B as partition 4

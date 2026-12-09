@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Builds mainline U-Boot for the P281, the first half of make
 # p281-bootloader (docs/devices/p281.md, "The bootloader"): the same
 # kernel.org U-Boot the Pixel 2's bootloader builds (v2025.10, pinned,
@@ -6,10 +7,20 @@
 # reference board's, whose SoC family (GXL) the S905W shares - and
 # board/p281/u-boot/p281.config over it, which names the P281's own device
 # tree (in U-Boot's tree since its sync with Linux 6.12). Runs in the build
-# container, whose native gcc is aarch64, so no cross-compiler is needed.
-# Output in /work/p281-bootloader: u-boot.bin, which
-# scripts/pack-p281-bootloader.sh wraps into Amlogic's FIP format.
+# container: native gcc on an arm64 host, or Debian's aarch64 cross compiler
+# on an x86-64 one (docker/Dockerfile installs it), so no cross-compiler
+# setup is needed here. Output in /work/p281-bootloader: u-boot.bin, which
+# scripts/pack-p281-bootloader.sh wraps into Amlogic's FIP format. The FIP
+# is not committed: LICENSING.md says why it may not be redistributed.
 set -eu
+
+# U-Boot's make takes CROSS_COMPILE when the container is x86-64; on an
+# arm64 host its gcc is native and U-Boot's default is no prefix.
+host_arch=$(uname -m)
+if [ "$host_arch" != "aarch64" ] && [ "$host_arch" != "arm64" ] && [ -z "${CROSS_COMPILE:-}" ]; then
+	CROSS_COMPILE=aarch64-linux-gnu-
+	export CROSS_COMPILE
+fi
 
 UBOOT_VERSION=v2025.10
 UBOOT_SHA256=5414ee86562abc5ed524c6dc5e092511ad281441020a88e7027de6e83fd16116

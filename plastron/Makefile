@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel p281 p281-bootloader bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
 
 all: image
 
@@ -156,6 +156,35 @@ r36s-kernel: builder volume
 		-v $(VOLUME):/work $(IMAGE) sh /src/scripts/build-r36s-kernel.sh
 	rm -rf out/r36s-kernel && mkdir -p out/r36s-kernel
 	docker run --rm -v $(VOLUME):/work:ro $(IMAGE) tar -C /work/r36s-kernel/images -cf - . | tar -C out/r36s-kernel -xf -
+
+# ZyperOS on the P281, a test card (ZyperOS's docs/devices/p281.md): the
+# Pixel 2's system with the P281's kernel, device trees, card and launcher
+# (FLAVOR=p281, configs/p281_defconfig), in output-p281, out/p281-sdcard.img.
+# Its first stage comes from make p281-bootloader, in the build volume: it
+# is not committed, because the Amlogic FIP half of it may not be
+# redistributed (LICENSING.md). The card image embeds it, so the image is
+# for a tester's own box, not for publication.
+p281: builder volume cores
+	@docker run --rm -v $(VOLUME):/work $(IMAGE) test -f /work/p281-bootloader/u-boot-p281.bin || \
+		{ echo "no P281 bootloader yet: make p281-bootloader first. Its Amlogic FIP" \
+		"half is not committed and may not be redistributed (LICENSING.md)" >&2; exit 1; }
+	$(DOCKER_RUN) env FLAVOR=p281 sh /src/scripts/build.sh $(P281_TARGET)
+	$(if $(P281_TARGET),,$(MAKE) copy-out OUTPUT=output-p281 CARD=p281-sdcard.img)
+
+# The P281's bootloader: mainline U-Boot (scripts/build-p281-bootloader.sh)
+# wrapped by scripts/pack-p281-bootloader.sh into Amlogic's FIP format. It
+# stays in the build volume and is copied to out/p281-bootloader, never to
+# the tree: LibreELEC's amlogic-boot-fip is Amlogic confidential under an
+# SLA and forbids redistribution without written permission
+# (plastron/THIRD-PARTY.md, LICENSING.md). make p281 reads it from the volume.
+p281-bootloader: builder volume
+	$(DOCKER_RUN) sh /src/scripts/build-p281-bootloader.sh
+	docker run --rm --platform linux/amd64 -v $(CURDIR):/src:ro -v $(VOLUME):/work \
+		$(BASE_IMAGE) sh /src/scripts/pack-p281-bootloader.sh
+	mkdir -p out/p281-bootloader
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out/p281-bootloader:/out --user root $(IMAGE) \
+		sh -c 'cp /work/p281-bootloader/u-boot-p281.bin /work/p281-bootloader/u-boot.bin.usb.bl2 /work/p281-bootloader/u-boot.bin.usb.tpl /out/ && chown $(shell id -u):$(shell id -g) /out/u-boot-p281.bin /out/u-boot.bin.usb.bl2 /out/u-boot.bin.usb.tpl'
+	@ls -l out/p281-bootloader
 
 # The TrimUI Brick's kernel and the modules it loads: Allwinner's Linux 4.9
 # with board/brick/linux/patches, built by scripts/build-brick-kernel.sh in
