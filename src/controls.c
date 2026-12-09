@@ -34,9 +34,17 @@ static menu_row row_save_off(void)
  * (src/game_menu.h, gm_x_row), and in MP4's MENU the same (src/sys_menu.h). MENU then X, a comma for one after the
  * other, as a plus is for held together; the value is the row's own name. */
 static menu_row row_quit(void)   { return (menu_row){ "MENU, X", T(S_GAMEMENU_QUIT), false }; }
+/* The volume and brightness rows: only where the device has the keys. A
+ * device with no level keys at all (DEV_BRIGHT_NONE, the P281: HDMI out,
+ * a pad with no such keys) has neither row - no row may name a key the
+ * device does not have */
 static menu_row row_volume(void)
 {
 	return (menu_row){ T(S_CONTROLS_KEY_VOLUME), T(S_CONTROLS_SOUND), false };
+}
+static bool levels_chord(void)
+{
+	return chords.bright != DEV_BRIGHT_NONE;
 }
 /* MENU+START, held a second (tools/zyhome.c), and brightness, as this
  * handheld does them (src/profile.c, dev_role_keys) */
@@ -226,8 +234,8 @@ void ctl_set_hotkeys(const hk_table *t)
  * shoulders' four until then), each set one a row in the list's order. The
  * quick slot is the in-game menu's Quick Slot row, one a system. The note is
  * the rule that keeps SELECT a game button, a press with nothing after it
- * the game's, where the page has room: six rows a page. Shared with a
- * game's own Hotkeys page (hotkeys_for). */
+ * the game's, where the page has room: six rows a page.
+ * Shared with a game's own Hotkeys page (hotkeys_for). */
 static int hotkey_rows(menu_row *out, bool states, bool select_note)
 {
 	static const str_id SAID[] = {
@@ -301,8 +309,8 @@ static int anywhere(menu_row *out)
 	 * wherever you are: the settings for whatever is in front of you. In a
 	 * game it is a different menu, and that page says so. */
 	out[n++] = (menu_row){ "MENU",   T(S_CONTROLS_SETTINGS), false };
-	out[n++] = row_volume();
-	out[n++] = row_brightness();
+	if (levels_chord()) out[n++] = row_volume();
+	if (dev_role_keys(&chords, DEV_ROLE_BRIGHTNESS)) out[n++] = row_brightness();
 	if (dev_role_keys(&chords, DEV_ROLE_HOME)) out[n++] = row_home();
 	out[n++] = (menu_row){ "POWER",  T(powerhold_mode() ? S_CONTROLS_TURN_OFF_HOLD
 	                                                    : S_CONTROLS_TURN_OFF), false };
@@ -1130,8 +1138,8 @@ static int in_a_game(menu_row *out)
 	 * read from, which says so on the home's In a game page */
 	out[n++] = row_menu();
 	out[n++] = row_quit();
-	out[n++] = row_volume();
-	out[n++] = row_brightness();
+	if (levels_chord()) out[n++] = row_volume();
+	if (dev_role_keys(&chords, DEV_ROLE_BRIGHTNESS)) out[n++] = row_brightness();
 	if (dev_role_keys(&chords, DEV_ROLE_HOME)) out[n++] = row_home();
 	out[n++] = row_save_off();
 	return n;
@@ -1150,8 +1158,8 @@ static int in_a_port(const ctl_game *g, menu_row *out)
 	out[n++] = row_quit();
 	if (g->doc && g->doc->gptokeyb && !g->doc->portmaster)
 		out[n++] = (menu_row){ "SELECT+START", T(S_CONTROLS_QUIT_GAME), false };
-	out[n++] = row_volume();
-	out[n++] = row_brightness();
+	if (levels_chord()) out[n++] = row_volume();
+	if (dev_role_keys(&chords, DEV_ROLE_BRIGHTNESS)) out[n++] = row_brightness();
 	/* Not MENU+START's way home: a port's page is full with SELECT+START,
 	 * and the home's Anywhere page says it for every screen */
 	out[n++] = (menu_row){ "POWER", T(powerhold_mode() ? S_CONTROLS_QUIT_OFF_HOLD
