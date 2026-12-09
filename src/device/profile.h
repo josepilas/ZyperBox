@@ -29,9 +29,14 @@
 #include "td_model.h"   /* td_model: a handheld's 3D drawing */
 #include "handhelds.h"  /* ZY_HANDHELDS: every handheld in the tree (config/handhelds) */
 
-/* How brightness is changed: keys of its own (the Brick's F1 and F2), or
- * MENU with a volume key, on a device that has none (the Pixel 2) */
-typedef enum { DEV_BRIGHT_KEYS, DEV_BRIGHT_MENU_VOL } dev_bright;
+/* The level keys the handheld has (the volume rocker, and brightness with
+ * it): keys of brightness its own (the Brick's F1 and F2), or MENU with the
+ * volume key where it has none of its own (the Pixel 2). A device with no
+ * level keys at all (the P281: HDMI out - the TV's light and loudness are
+ * the TV's, and a pad has no such keys) answers DEV_BRIGHT_NONE: no bar,
+ * neither lesson in the tutorial, and the Controls pages' volume and
+ * brightness rows are gone */
+typedef enum { DEV_BRIGHT_NONE, DEV_BRIGHT_KEYS, DEV_BRIGHT_MENU_VOL } dev_bright;
 
 /* What a missing or doubled button makes the player press instead. */
 typedef struct {
@@ -163,6 +168,15 @@ typedef struct device_profile {
 	 * (docs/devices/r36s.md, "The light"). */
 	unsigned side_lights;
 	dev_wifi wifi;
+	/* The device has a battery the launcher reads (the four handhelds';
+	 * the host's stand-in keeps one so its screens stay as they are).
+	 * False: mains power - the wall feeds it (the P281). No battery in
+	 * the corner (its platform answers no reading and nothing is drawn),
+	 * none to empty (the low-battery rules never engage) and none to
+	 * charge (no Charge Limit row, no charging screen). Auto Off's default
+	 * on such a device is the field's one use that touches src/main.c, and
+	 * it waits (WORKLOG.md, "Phase 4's design decision") */
+	bool battery;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */
@@ -233,8 +247,11 @@ static inline const char *dev_role_keys(const dev_chords *c, dev_role role)
 	if (!c) return (const char *)0;
 	switch (role) {
 	/* The Pixel 2's by the names its glyphs carry, MENU and VOL, as the
-	 * tutorial teaches it (DESIGN.md 12: chords with a plus) */
-	case DEV_ROLE_BRIGHTNESS: return c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL" : "F1/F2";
+	 * tutorial teaches it (DESIGN.md 12: chords with a plus). NULL where
+	 * the device has no level keys at all (DEV_BRIGHT_NONE): no chord
+	 * names what does not exist */
+	case DEV_ROLE_BRIGHTNESS: return c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL"
+	                         : c->bright == DEV_BRIGHT_KEYS ? "F1/F2" : (const char *)0;
 	case DEV_ROLE_HOME:       return c->home_chord ? "MENU+START" : (const char *)0;
 	case DEV_ROLE_BATTERY:    return c->battery_chord ? "L2+R2" : (const char *)0;
 	}
@@ -263,6 +280,10 @@ const td_model *dev_tutorial_model(const device_profile *p, const dev_chords *c)
 /* Bluetooth at all, not whether it is on: a device without it hides
  * everything that needs it (src/sys_menu.h) */
 bool plat_has_bluetooth(void);
+/* Whether the device has a battery the launcher reads (the profile's
+ * `battery`): false is mains power - no battery in the corner, none to
+ * empty or to charge */
+bool plat_has_battery(void);
 /* Whether Diatom draws its old screens here, the shaders a GPU draws (the
  * CRT, scanlines, the LCD grid; src/app.h SHADERS' gpu): on the Pixel 2 and
  * the Brick, whose pass is a GPU's; not on a released Smart Pro, whose is
