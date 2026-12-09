@@ -12,6 +12,12 @@ MESA3D_PX2_LICENSE_FILES = docs/license.rst
 MESA3D_PX2_INSTALL_STAGING = YES
 MESA3D_PX2_PROVIDES = libegl libgles libgbm
 
+# The drivers this build makes: Panfrost for the ZyperOS handhelds' Mali-G31
+# (on with every config that never said, Config.in), Lima for the Amlogic
+# GXL's Mali-450 (the P281's), both where a board has the one and its image
+# wants the other. The comma between them only where both are on.
+MESA3D_PX2_DRIVERS = $(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),panfrost)$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),$(if $(BR2_PACKAGE_MESA3D_PX2_LIMA),$(comma)))$(if $(BR2_PACKAGE_MESA3D_PX2_LIMA),lima)
+
 # host-mesa3d-px2: Panfrost's own GPU programs (libpan: blits, clears,
 # indirect draws), written in OpenCL C, are compiled while Mesa builds, by
 # three of Mesa's programs that run on the build machine, from this same
@@ -19,25 +25,30 @@ MESA3D_PX2_PROVIDES = libegl libgles libgbm
 # panfrost_compile (SPIR-V to Mali code). Mesa's own way for a cross build
 # (docs/drivers/panfrost.rst): build them for the host with LLVM, then build
 # the device's Mesa with -Dmesa-clc=system -Dprecomp-compiler=system, which
-# takes them from the PATH and needs no LLVM of its own.
+# takes them from the PATH and needs no LLVM of its own. Lima (Utgard) has
+# none of these programs: a Lima-only build takes no host-mesa3d-px2 and
+# turns both options off (below).
 MESA3D_PX2_DEPENDENCIES = \
 	host-bison \
 	host-flex \
-	host-mesa3d-px2 \
 	host-python-mako \
 	host-python-pyyaml \
 	expat \
 	libdrm \
 	zlib
 
-# Panfrost only (kmsro, which pairs it with the Rockchip display, comes with
-# it), and llvmpipe beside it in QEMU's image (Config.in). GLES without
+ifeq ($(BR2_PACKAGE_MESA3D_PX2_PANFROST),y)
+MESA3D_PX2_DEPENDENCIES += host-mesa3d-px2
+endif
+
+# Panfrost and Lima (kmsro, which pairs them with their displays, comes with
+# each), and llvmpipe beside them in QEMU's image (Config.in). GLES without
 # desktop GL. No X11 or Wayland: everything draws straight to the display. The shader cache stays, so GL starts faster after the
 # first time a program runs; xmlconfig (driconf files read at every start)
 # doesn't.
 MESA3D_PX2_CONF_OPTS = \
 	-Dplatforms= \
-	-Dgallium-drivers=panfrost$(if $(BR2_PACKAGE_MESA3D_PX2_LLVMPIPE),$(comma)llvmpipe) \
+	-Dgallium-drivers=$(MESA3D_PX2_DRIVERS)$(if $(BR2_PACKAGE_MESA3D_PX2_LLVMPIPE),$(comma)llvmpipe) \
 	-Dvulkan-drivers= \
 	-Degl=enabled \
 	-Dgbm=enabled \
@@ -58,8 +69,8 @@ MESA3D_PX2_CONF_OPTS = \
 	-Dgallium-va=disabled \
 	-Dgallium-rusticl=false \
 	-Dmicrosoft-clc=disabled \
-	-Dmesa-clc=system \
-	-Dprecomp-compiler=system \
+	-Dmesa-clc=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,disabled) \
+	-Dprecomp-compiler=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,disabled) \
 	-Dspirv-tools=disabled \
 	-Dperfetto=false \
 	-Dteflon=false \

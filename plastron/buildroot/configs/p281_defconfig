@@ -1,17 +1,21 @@
 # P281 (Amlogic S905W, ZyperBox: docs/devices/p281.md): a first test card
-# for the P281 and P282 reference boards inside the S905W TV boxes. The
-# system is the Pixel 2's shape (configs/px2_defconfig, whose comments say
-# why each line is there) with a mainline-only kernel: kernel.org 7.1.2, no
-# ROCKNIX patches (those are RK3326), the generic arm64 defconfig with
+# for the P281 and P282 reference boards inside the S905W TV boxes, with
+# the P281's own ZyperOS (WORKLOG.md, Phase 4): the launcher, Diatom and
+# the payload built for it (BR2_PLASTRON_DEVICE, config/device/p281.mk).
+# The system is the Pixel 2's shape (configs/px2_defconfig, whose comments
+# say why each line is there) with a mainline-only kernel: kernel.org 7.1.2,
+# no ROCKNIX patches (those are RK3326), the generic arm64 defconfig with
 # board/p281/linux-p281.fragment over it, and the P282's device tree beside
-# mainline's own P281 one (patches/linux). The launcher is the Pixel 2's and
-# will not come up on a box; the card is for the boot, the serial log, the
-# storage and the Wi-Fi facts (docs/devices/p281.md, "A test card").
-# Untried on a box. ZyperOS goes on top: board/zyperos/zyperos.config and
-# board/p281/p281.config, merged in by scripts/build.sh (FLAVOR=p281,
-# make p281). No BR2_PLASTRON_DEVICE: p281 is no ZyperOS handheld yet, and
-# the default (the Pixel 2's, plastron/buildroot/Config.in) is what the
-# test card carries.
+# mainline's own P281 one (patches/linux). The card is for the boot, the
+# serial log, the storage and the Wi-Fi facts (docs/devices/p281.md, "A
+# test card"). Untried on a box. ZyperOS goes on top: board/zyperos/
+# zyperos.config and board/p281/p281.config, merged in by scripts/build.sh
+# (FLAVOR=p281, make p281).
+
+# The ZyperOS device this system is for (plastron/buildroot/Config.in):
+# the P281's launcher, Diatom port and payload (config/device/p281.mk, from
+# src/device/p281_build.c)
+BR2_PLASTRON_DEVICE="p281"
 
 # CPU and toolchain. The S905W is four Cortex-A53 (meson-gxl-s905w-p281.dts,
 # upstream Linux). glibc, so prebuilt libretro cores and Diatom run as built.
@@ -73,13 +77,16 @@ BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 # The display, from userspace: the splash and Diatom drive it through libdrm
 BR2_PACKAGE_LIBDRM=y
 
-# Graphics: no GPU driver yet. The S905W's Mali-450 is Mesa's Lima, which
-# plastron's Mesa package (mesa3d-px2, the Panfrost one) does not build; the
-# test card draws as QEMU's image does (configs/qemu_defconfig), with Mesa's
-# llvmpipe on dumb buffers, and Lima comes to the package with the platform
-# layer (WORKLOG.md, Phase 4). SDL2 on KMSDRM either way.
+# Graphics: the S905W's Mali-450 on Mesa's Lima (mesa3d-px2's Lima option,
+# OpenGL ES 2.0 as ZyperOS's menus and Diatom ask), GBM and EGL onto the
+# meson DRM driver. No Panfrost (that is the RK3326 handhelds' Mali-G31) and
+# no llvmpipe (the GPU is there; a box without one is QEMU's business).
+# Untried on a box: the first test card's log says the driver bound.
+# SDL2 on KMSDRM.
 BR2_PACKAGE_MESA3D_PX2=y
-BR2_PACKAGE_MESA3D_PX2_LLVMPIPE=y
+# BR2_PACKAGE_MESA3D_PX2_PANFROST is not set
+BR2_PACKAGE_MESA3D_PX2_LIMA=y
+# BR2_PACKAGE_MESA3D_PX2_LLVMPIPE is not set
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y
