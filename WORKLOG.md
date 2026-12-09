@@ -4,17 +4,33 @@ The one record of the ZyperBox project: what ZyperBox is, where it stands,
 what comes next, and where every fact came from. Written because four
 planning sessions passed with no commit: from here, a session that does
 not know what came before reads this file and the phase map and continues
-where the work is - it does not re-investigate.
+where the work is - it does not re-investigate. A session's rule: finish
+the phase it is in, commit, update this file (the phase map's status and
+the session log), push to `josepilas/ZyperBox`. Everything the project
+makes lives in the fork ([APPLY.md](APPLY.md) says how the fork tracks
+upstream).
 
-The project: bring ZyperOS (this tree, a fork of
+## The project
+
+Bring ZyperOS (this tree, a fork of
 [tarikbc/ZyperOS](https://github.com/tarikbc/ZyperOS) at the commit
-`main` froze) to the Amlogic S905W TV boxes on the **P281** reference
-board and its **P282** revision. ZyperOS is a handhelds' OS (the GKD Pixel
-2, the TrimUI Brick and Smart Pro, the R36S): a box is a new shape for it
-- no battery, no panel, no buttons of its own, HDMI out, mains power - and
-the port follows [docs/porting.md](docs/porting.md), whose rules bind:
-every hardware fact says where it comes from, no guesses, no workarounds,
-a port comes in parts that leave every handheld building.
+`main` froze, `3c5fa97d`, 2026-12-07) to the Amlogic S905W TV boxes on
+the **P281** reference board and its **P282** revision. ZyperOS is a
+handhelds' OS (the GKD Pixel 2, the TrimUI Brick and Smart Pro, the
+R36S): a box is a new shape for it - no battery, no panel, no buttons
+of its own, HDMI out, mains power - and the port follows
+[docs/porting.md](docs/porting.md), whose rules bind: every hardware
+fact says where it comes from, no guesses, no workarounds, a port
+comes in parts that leave every handheld building.
+
+Why a TV box: the boxes have no dedicated system of their own. EmuELEC
+runs on them but is a sprawl, not a system shaped for one device (its
+own issue #210 shows a P282 unit that did not start it), and NextOS,
+the best of them, is closed source and no longer provided. ZyperOS is
+the opposite shape - one launcher, plain modules, a design document
+that says why - and a clean tree is what a new device needs. The
+audience is the boxes themselves: the X96 Mini and its kin are cheap,
+everywhere, and already used as retro consoles.
 
 ## The phase map
 
@@ -22,17 +38,12 @@ a port comes in parts that leave every handheld building.
 | --- | --- | --- | --- |
 | 1 | Repository inspection: ZyperOS's structure, build (plastron, flavors, Buildroot), platform model (the `plat_*` hooks, the profile), the porting path | done | the summary below |
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
-| 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done, validation waits on a unit | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
-| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | not started | the port's first PR after a test card |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | waiting on the cards | `make -C plastron p281` |
+| 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done; the first build is running in the WSL Docker, validation waits on a unit and on that build | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
+| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; verification open: `check-platform-hooks` has not run | this branch, the section below |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | waiting on the cards; the card build itself now exists (`make p281`) | `make -C plastron p281` |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | not started | `docs/devices/p281.md`, "What is left" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
-| 8 | The installer's row, the site, the release: `config/devices`, never before a tester passes a card | far | porting.md steps 8 to 10 |
-
-A session's rule: finish the phase it is in, commit, update this file
-(the phase map's status and the session log), push to
-`josepilas/ZyperBox`. Everything the project makes lives in the fork
-([APPLY.md](APPLY.md) says how the fork tracks upstream).
+| 8 | The installer's row, the site, the release: `config/devices`, never before a tester passes a card | far; the gates are written (LICENSING.md), the release is not | porting.md steps 8 to 10 |
 
 ## Phase 1, in short (what the investigation found)
 
@@ -51,10 +62,11 @@ A session's rule: finish the phase it is in, commit, update this file
   `bootstate.cmd` + the board's `boot-slots.cmd`, and a tester's
   `<id>-boot.txt` of KEY=VALUE overrides on the boot partition.
 - The handheld shape is assumed: battery, panel, buttons, backlight. A
-  box has none of them - the profile has no field that says "mains
-  power, no battery", and the required hooks have no absent-answer.
-  Phase 4 must add the field and the answers the porting.md way (add the
-  field, give every existing profile its value, use it by what it is).
+  box has none of them - the profile had no field that said "mains
+  power, no battery", and the required hooks had no absent-answer.
+  Phase 4 had to add the field and the answers the porting.md way (add
+  the field, give every existing profile its value, use it by what it
+  is) - which is what parts 6-10 did; see below.
 - The checks that gate a device: `make check-devicegen`
   (the lists agree), `check-platform-hooks` (the backend defines every
   required hook), `check-plastron-flavors`, `check-device-compile` on
@@ -62,18 +74,444 @@ A session's rule: finish the phase it is in, commit, update this file
   profile *and* its backend's hooks - which is why Phase 4 is one move,
   not two.
 
-## The hardware, as known at Phase 2's end
+## Phase 2 - the board foundation (done)
+
+`plastron/buildroot/board/p281/`, `configs/p281_defconfig`, the card
+and its boot script - the shape docs/porting.md gives a new board.
+The kernel is mainline alone: kernel.org 7.1.2, the generic arm64
+defconfig with `board/p281/linux-p281.fragment` (squashfs/LZ4 for the
+root, the pads and drives on the USB host ports, the Wi-Fi mainline
+drives, Amlogic's NFC driver for a P282's NAND, the AIU sound card),
+and mainline's own P281 device tree beside the P282's own file, which
+the patch adds (`board/p281/patches/linux/0001-amlogic-p282-dts.patch`,
+proven to apply to the v7.1.2 Makefile it names, with the P282's line
+in the kernel's `arch/arm64/boot/dts/amlogic/Makefile`).
+
+The two boards differ in the small parts a vendor swaps between runs
+- the Wi-Fi SDIO module (SSV6051P/SSV6501P or RTL8189E/FS, no mainline
+driver) and the storage (NAND where the P281 has eMMC) - and the P282's
+file is where the deltas land as a unit reports them, its NAND node to
+be read out of the unit's own stock tree, CoreELEC's advice. A P281
+tree boots a P282 meanwhile (the T95S1 finding: wired network, USB,
+SSH up), and the boot script picks between them with `zy_board=p282`
+in `p281-boot.txt` on the boot partition, the R36S's tester-file way.
+The card layout is U-Boot at the second sector (offset 512, as an
+eMMC takes it), MBR with A/B system slots, a FAT boot partition.
+
+Proven at this phase's end: `check-plastron-flavors` (6 flavors now)
+and `check-devicegen` pass; the dts patch applies to the Makefile it
+names. The flavor names its device (`DEVICE=p281`, `NAME=P281 TV
+box`, `SOC=gxl`), held to the defconfig's `BR2_PLASTRON_DEVICE` by
+`check-plastron-flavors`.
+
+## Phase 3 - the bootloader recipe (recipe done; the first build is running)
+
+Mainline U-Boot v2025.10 (pinned, the same tarball the Pixel 2's
+bootloader builds) with `p212_defconfig` - the S905X reference
+board's, the same GXL family - and `board/p281/u-boot/p281.config`
+over it, which names the P281's own device tree (in U-Boot's tree
+with no defconfig of its own) and keeps a one-second pause for the
+serial console. Then LibreELEC's amlogic-boot-fip (pinned `c592f26d`,
+hash-checked, its P212 fileset) wraps it into the FIP image the boot
+ROM reads. On GXL the signing is the SoC's, and the one part that is
+a board's own is `acs.bin`, the DDR layout BL2 carries. The P212's
+is what the community's P281-family boxes run on (LePotato's and the
+Khadas VIM's filesets boot them too, chewitt's finding); where a
+unit's low-bin RAM refuses it, the unit's own `acs.bin`, read out of
+its stock firmware, takes its place. That is the bootloader's one
+board-specific bet, and the first test card is what settles it.
+
+The build: `scripts/build-p281-bootloader.sh` builds U-Boot in the
+build container into the volume's `p281-bootloader`;
+`scripts/pack-p281-bootloader.sh` does the FIP wrap on the base
+Debian, into `u-boot-p281.bin` and the USB burning pair
+(`u-boot.bin.usb.bl2`/`.tpl`) for Amlogic's tool, which a bricked
+box's recovery wants. `make p281` builds `FLAVOR=p281` into
+`out/p281-sdcard.img` and refuses to start without a bootloader in
+the build volume (the Brick's way); `post-image.sh` reads
+`/work/p281-bootloader/u-boot-p281.bin`. The FIP, the USB pair and
+the card go only to `out/` - never the tracked tree, because
+amlogic-boot-fip is Amlogic confidential under an SLA and forbids
+redistribution (LICENSING.md has the separated routes). The pack
+script installs make, python3 and wget in the bare Debian pack
+container when missing; GXL needs only those and the shell tools,
+per the FIP's README. U-Boot cross-compiles with
+`aarch64-linux-gnu-` on x86-64 hosts (`gcc-aarch64-linux-gnu` in
+the Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
+
+State at this writing: the recipe was written before there was a
+Docker host to run it on, so the bootloader was *not* built then.
+Docker is now installed in the WSL on the machine the sessions run
+on, and the first build is running. Validation - the serial log of a
+box starting the FIP - still waits on a unit.
+
+## Phase 4 - the device (in the tree; verification open)
+
+The P281 is the fifth device in `config/handhelds` (pixel2, brick,
+smartpro, r36s, **p281**), with its profile, platform layer, build,
+input table and Diatom port. Nineteen parts, all 2026-12-09, each
+leaving every handheld building, then the fixes and the gates that
+followed. What follows is what each part did, in the order it landed.
+
+**Part 1 - the device joins the list.** `p281` in `config/handhelds`
+(the one list; `make device-files` writes `src/device/handhelds.h`
+and `config/device/p281.*`), and the input table, the kernel's
+gamepad convention (`Documentation/input/gamepad.rst`): the four
+face keys BTN_SOUTH/EAST/WEST/NORTH, the d-pad, the shoulders and
+triggers, SELECT, START and BTN_MODE as MENU, both sticks with their
+clicks - whichever USB pad a tester brings.
+
+**Part 2 - the profile, the platform layer, the build.** `src/device/
+p281_profile.c`: a box, not a handheld - mains power and no battery
+(the new `battery` field, false), HDMI at the fixed 1280x720 (a 16:9
+canvas as the Smart Pro's), DEV_BRIGHT_NONE (no level keys at all),
+the kernel-gamepad controls, the GXL's one thermal zone (mainline's
+`meson-gx.dtsi`), adapter Wi-Fi as the R36S's. `src/device/p281.c`:
+the platform layer, the Pixel 2's shape on the meson driver - SDL2 on
+KMSDRM with the splash handover and the DRM-master give-and-take to
+Diatom (`displayback`), the pad found by what it reports and looked
+for again when it goes (ENODEV), no turn, no backlight (the TV's),
+the levels stored and driving nothing (the AIU's HDMI codec has no
+ALSA control, `sound/soc/codecs/hdmi-codec.c`), no battery to read,
+the GXL's zone. `src/device/p281_build.c`: the Pixel 2's card
+numbers, Home and System Update alone (the R36S's first card's own
+two), the Smart Pro's 1280x720 Shader pictures, no stick
+calibration. `diatom/port/p281.c`: the Pixel 2's port with the box's
+switches.
+
+**Part 3 - the platform layer whole, and the card script.**
+`src/device/p281.c` in full (named in part 2's message but not in its
+files). `sd/p281/device.sh`: the card script - the R36S's first
+card's own two features (Home and System Update), the boot partition
+read by the root the kernel named (the boot script's `zy_root`,
+`p281-boot.txt` overriding it without a rebuild), Wi-Fi following a
+USB adapter as it comes and goes, as on the Pixel 2 (the box's own
+SDIO chips have no mainline driver), and `device_log`, the test
+card's log that answers Phase 5's questions by what runs itself -
+the model, the mmc devices, the input devices with their names
+(which gamepad answered), the SDIO bus's vendor and device IDs
+(which Wi-Fi module the board carries), and the sound card and its
+controls.
+
+**Part 4 - the flavor, the boot script, the splash, Mesa's Lima
+option.** The p281 flavor names its device, so `check-plastron-
+flavors` holds it to the defconfig's `BR2_PLASTRON_DEVICE`. The boot
+script fixes the display's mode (`video=HDMI-A-1:1280x720@60e`,
+forced on with no display plugged: the dw-hdmi bridge's connector,
+the driver's own list 480i to 1080p60), so the launcher's canvas,
+the boot animation's frames and the Shader list's pictures are the
+same on every TV; `p281-boot.txt` tells a tester to keep a `video=`
+line in any `zy_args` of their own. The splash takes the Smart Pro's
+1280x720 set (the animation at the launcher's own scale, 960x720 in
+the middle), the Smart Pro's slow lines, through DRM as the
+`zyperos.config` builds it. Mesa gains the LIMA option (the Utgard
+GPUs' driver, the S905W's Mali-450): OpenGL ES 2.0 beside Panfrost
+or alone, and a Lima-only build takes none of the host compilers,
+which are Panfrost's. PANFROST becomes a choice, default y, so every
+other config is unchanged.
+
+**Part 5 - the defconfig takes its device and Lima.**
+`configs/p281_defconfig` names its ZyperOS device
+(`BR2_PLASTRON_DEVICE="p281"`), so the image carries the P281's
+launcher, Diatom port and payload (`config/device/p281.mk`: Home and
+System Update, the R36S's first card's own two). Its graphics are
+Mesa's Lima alone (no Panfrost - that is the RK3326 handhelds'
+Mali-G31 - and no llvmpipe: the GPU is there), GBM and EGL onto the
+meson DRM driver, SDL2 on KMSDRM. Untried on a box; the first test
+card's log says the driver bound. `mesa3d-px2.mk`: the drivers from
+the config's choices (the comma between Panfrost and Lima only where
+both are on), and `host-mesa3d-px2` - Panfrost's build-time GPU
+programs, which Lima has none of - taken only where Panfrost is
+built, with mesa-clc and the precomp compiler disabled for a
+Lima-only build.
+
+**Parts 6-10 - the battery field, whole.** This is the open question
+Phase 1 left - the no-battery/no-panel profile shape - answered in
+the porting.md way, not as a special case. Part 6
+(`src/device/profile.h`): a `bool battery` in `device_profile` (the
+four handhelds' true, the host's stand-in true so its screens stay
+as they are, the P281's false - mains power, the wall feeds it: no
+battery in the corner, none to empty, none to charge), asked as
+`plat_has_battery` beside `plat_has_bluetooth`; and DEV_BRIGHT_NONE
+first in `dev_bright` (a zeroed chords struct then says "no level
+keys"): a device with no volume keys and no brightness keys at all
+has no bar, neither lesson in the tutorial and no row in the
+Controls pages - no chord names what does not exist
+(`dev_role_keys` answers NULL). Part 7 (`src/profile.c`):
+`plat_has_battery` answered from the profile in force, and the four
+handhelds' and the host's profiles take `.battery = true` beside
+`dev_wifi`'s place (the host's stand-in keeps one - a test file's
+level alone, `plat_battery`; 100% charging with no file - so the
+host's screens stay as they always were). Part 8: the Pixel 2's,
+the Brick's and the desktop's `.battery = true` lines, named in part
+7 but not in its files. Part 9: the Smart Pro's and the R36S's, the
+same line - every existing profile now states its battery, and the
+P281's `false` is the only one that says mains power. Part 10
+(`src/zyperdraw.c`, the one battery read every battery question goes
+through): where the profile says no battery, `battery_now` reads
+nothing - the platform is not asked twice a second for a reading it
+cannot give, the estimate has nothing to learn, and every caller
+takes the false as no battery to draw (the corner's icon, Diatom's
+low-battery disc, the charging rules) - and `battery_empty` never
+engages (Auto Off's low-power-off and the game's save-and-quit rule
+answer "fine" without a read). The handhelds' path is as it was: one
+reading shared by the corner, the warning and Auto Off, the estimate
+learning from every fall.
+
+**Part 11 - the Controls pages' level rows.** `src/controls.c`: the
+volume and brightness rows come only where the device has the keys
+(`levels_chord`, false on DEV_BRIGHT_NONE - the P281's pad has no
+volume keys and no brightness keys, and no row may name a key the
+device does not have). Every page that said them - Anywhere, a
+game's In a game page, and the same over a port - now draws two
+fewer rows on such a device, and every handheld's page is as it was.
+
+**Part 12 - the card script, and check-devicegen whole.**
+`sd/p281/device.sh`, named in part 3 but not in its files (see part
+3 for what it does). With it `check-devicegen` is whole: every
+handheld in `config/handhelds` has its profile, build, card folder
+and `config/device` files.
+
+**Part 13 - `handhelds.h` whole, as `make device-files` writes it.**
+The version part 1 carried lost the header comment block (the API's
+file write took the macro line alone), and `check-devicegen` holds
+the file to what `tools/handhelds.py` writes from
+`config/handhelds` - the comment included. This is the whole file:
+the one X-macro list with p281 in `config/handhelds`' order.
+
+**Part 14 - the tutorial skips the level keys' lessons.**
+`src/tour.c` and `tour.h`: `next_step` leaves TOUR_VOL and
+TOUR_BRIGHT out where `chords.bright` is DEV_BRIGHT_NONE, so the
+P281's tutorial walks eleven lessons, SELECT to POWER;
+`tour_segments` counts them. `tools/tour-check.c` walks the whole
+tutorial with no level keys and `tools/inmodel-check.c` holds every
+profile's codes and lessons to its chords: no volume or brightness
+code, and SELECT to POWER with the matching segment count. `make
+check-tour`, `check-inmodel` and `check-tour-chords` pass with every
+handheld, p281 included.
+
+**Part 15 - `check-bootslow` has the box's boot set.** The P281's
+splash is the Smart Pro's 1280x720 animation, its HDMI mode's size,
+with one theme only (`board/p281/p281.config` sets no light frames),
+so bootslow-check's table gets its row and the checks read every
+`config/handhelds` id. `make check-bootslow` passes.
+
+**Part 16 - desk mode runs the box's 1280x720 screen.** `tools/desk`
+knows p281's 1280x720 HDMI mode and draws no handheld face around it
+(the box has no model to draw); `tools/desk-check.py` runs it with
+the other devices and `mk/checks/check-desk.mk` says so. `make
+check-desk` passes: p281's panel, press, tap, control socket, zoom,
+unknown button and quit.
+
+**Part 17 - `check-devices` holds the box's profile, build and
+canvas.** `tools/devices-check.c` reads the P281's profile and build:
+its id, 1280x720 16:9 HDMI screen with no still, no level keys
+(DEV_BRIGHT_NONE), no battery, no model, no Bluetooth, its Mali-450
+shaders and GPU frames, its Wi-Fi adapter, its MENU key, its one
+cpu-thermal zone (58 C in the scratch sysfs - a stand-in reading,
+not a measurement on a box), its card (the Pixel 2's MBR), Home and
+System Update alone, no SDL pad, and `--device p281`;
+`canvas_init` gives the 16:9 1368 canvas with the 4:3 column at 172.
+`make check-devices` passes 1509 checks and devices-lint.
+
+**Part 18 - `check-device-compile` syntax-checks the box's Diatom
+port.** `diatom/port/p281.c` is `port/pixel2.c` with the box's keys
+(`p281_input.h`), so `check-device-compile`'s Diatom part compiles
+it beside `r36s.c` on Linux. Its own line, as docs/porting.md asks
+for a port.
+
+**Part 19 - the shot check follows the lesson block on a device with
+no handheld.** Leave a Game's check band was moved by the canvas's
+width alone (`width - 1024`), which is the Smart Pro's case, where a
+model's column shifts the block by `2 * TOUR_MID`. The P281 is 1368
+wide with no model, so its block stands at TOUR_MID (`src/tourdraw.c`'s
+`lx`): the MENU and X checks were drawn at +68 but looked for at
++344, and the reward disc likewise. The test now reads `lx` from the
+progress row, which `lesson()` draws at the block's own `g_ox`, and
+moves QUIT_CHECKS and the reward band by `lx - 104` (the Pixel 2's).
+`make check-tour-shots` passes every handheld in both themes.
+
+**The HUD fix (after part 19).** The first `check-device-compile`
+run passed but warned: `diatom/port/pixel2.c` redefined HUD_ZONE_A,
+HUD_ZONE_B and HUD_BATTERY_FILE after `port/p281.c` had set the
+box's values, so the Pixel 2's soc-thermal and gpu-thermal zones and
+battery capacity file silently won on the P281. The three are
+guarded by `#ifndef` now, as RK_PORT, RK_STICKS and the rest already
+are: the P281's one cpu-thermal zone and empty battery file stand,
+and the Pixel 2's and R36S's builds keep their own. The p281
+compile line runs warning-free. This is the checks doing their job:
+the bug was silent until a check named it.
+
+**The rebrand and the licensing gate.** The README inherited from
+ZyperOS described upstream, carried its lockup and Zyper art, and
+pointed at upstream's releases - all of which the NOTICE's section
+7(e) term keeps for upstream. The fork's README says what ZyperBox
+is: the P281/P282 port; Phase 4 in the source tree with nothing run
+on a box; the box's shape (HDMI 1280x720, a USB gamepad, mains
+power, Lima, a USB Wi-Fi adapter); how to build a test card and
+where the FIP license stops it; desk mode's p281 window; the P281
+host checks; the docs; the licensing gate (no FIP-bearing binary, a
+branding pass before any binary release); and the fork's links.
+Plain text, no upstream lockup or Zyper art. `LICENSING.md` records
+the project's policy (GPL-3.0-only inherited; MPL-2.0 preferred for
+new independent components; no relicensing without permission), the
+component table for the P281 card (ZyperOS; ZyperBox's P281 device
+and board files; Diatom and its GPL-3.0-only port, which includes
+the launcher's input table; plastron; the kernel, U-Boot and
+Buildroot; Mesa; the packages; the two device trees), and why the
+FIP cannot be redistributed: amlogic-boot-fip is Amlogic
+confidential under an SLA and forbids redistribution without written
+permission, so no FIP, USB-burning pair or card image that embeds
+them may be published. It gives the three routes to a distributable
+card (the stock loader's `boot.scr`, written permission, open
+signing tools with the user's own blobs), the branding gate (NOTICE
+7(e): boot animation, About, themes and site), and the release
+checklist. The README links here.
+
+**The four follow-ups (after the gate).** `make p281` and `make
+p281-bootloader` were documented but did not exist; now they do
+(see Phase 3). The new files state their license with SPDX
+(`diatom/port/p281.c` GPL-3.0-only: it compiles in the Pixel 2's
+port and includes the launcher's GPL-3.0-only input table;
+`diatom/port/p281.mk` Diatom's own, MPL-2.0; `sd/p281/device.sh`
+part of the GPL-3.0-only launcher's card script; LICENSING.md is
+the inventory). `docs/devices/p281.md` is current again: the
+bootloader stays in the build volume and `out/p281-bootloader`,
+never committed; every host check that walks p281 is named
+(check-tour-shots, check-platform-hooks, check-device-compile,
+check-plastron-flavors); and a Licensing and release section holds
+the license split, the FIP gate, the branding gate, and the order of
+what is left. Plastron's notices carry the P281 section: mainline
+Linux 7.1.2 unmodified, the mainline P281 device tree (GPL-2.0-or-
+later or MIT, (c) Martin Blumenstingl), ZyperBox's P282 device tree
+and its patch, U-Boot v2025.10, Mesa's Lima, and amlogic-boot-fip
+(confidential, not redistributable, fetched at build time, never
+carried in the repository or the tracked tree).
+
+**What is still open in Phase 4.** `check-platform-hooks` has not
+run: no SDL2 headers to link it on the machine the sessions run on,
+so it is CI's job on the pull request - the phase map's second
+green box is the one unclaimed thing. Everything else the phase map
+asked for is in the tree. And nothing in this phase has run on a
+box; the first test card is what proves the device, which is Phase 5.
+
+## Phase 5 - the first test cards (next)
+
+Build the card, boot a box, bring the log back. The build now
+exists: `make p281-bootloader` (the first build is running in the
+WSL Docker; wait for it, then keep the built `u-boot-p281.bin` in
+the build volume), then `make p281` into `out/p281-sdcard.img`, and
+write the image to a card. A box with the stock loader still on its
+eMMC boots it through the stock loader's `boot.scr`; a box whose
+eMMC was wiped takes the FIP at the card's second sector. The serial
+console is the eye: the P281's four pads, the P282's none
+(`docs/devices/p281.md` has the pins).
+
+What the card must answer, in order:
+
+1. Does the FIP start the box? The serial log's first lines say
+   whether BL2 found the RAM (the P212 `acs.bin` bet) and whether
+   U-Boot came up.
+2. Does the kernel boot and the meson DRM driver light the
+   connector? The log says whether HDMI-A-1 came up at 1280x720 and
+   whether Lima bound to the Mali-450.
+3. Does the launcher come up on the TV, and does a USB gamepad drive
+   it? The first success is the launcher's Home screen, a pad's
+   d-pad moving, MENU opening, Home and System Update working.
+4. What does `device_log` report? The model and which device tree
+   the kernel chose, which mmc device the card is (the boot script
+   guesses `mmcblk1`), the input devices with their names (which
+   gamepad answered, and whether a Nintendo-order pad sends A and B
+   the other way round), the SDIO bus's vendor and device IDs (which
+   Wi-Fi module the board really carries), the sound card and its
+   controls, and whether the SCPI sensor answers the thermal zone.
+
+Which boxes: a P281 and a P282, both X96 Mini or kin - the two
+boards in the same boxes, the deltas being the Wi-Fi module and the
+storage. A tester with either is enough for the first card; both is
+what fills the tables. `docs/devices/p281.md`, "What to ask a
+tester", has the questions to send with the card.
+
+What happens with the answers: the hardware tables in
+`docs/devices/p281.md` get filled in with what a unit said, the
+P282's NAND node is read out of a unit's stock tree and lands in
+the P282 file, the Wi-Fi decision (Phase 6) gets its facts, and the
+open questions below lose their first three lines. If the card does
+not boot, the serial log is the report - the phase does not advance
+on a guess.
+
+## Phase 6 - the Wi-Fi and storage story (after the first cards)
+
+Per module, per board: the SSV6051P/SSV6501P and the RTL8189E/FS
+have no mainline driver, so the choice is an out-of-tree driver
+carried in the tree, or the USB adapter as the supported path (the
+R36S's way, and what the card script already does - Wi-Fi follows
+a USB adapter as it comes and goes). An AP6330 would work on the
+mainline driver; none has been reported on these boards, so it is
+not a plan, only a note. Storage: the NAND node in the P282 tree
+from a unit's stock tree (CoreELEC's advice), with the P281's eMMC
+as the known-good case. The decision is a design one, taken with
+the Phase 5 facts in hand, and the docs say which route was chosen
+and why - never a driver silently carried.
+
+## Phase 7 - the P282 board pick automated (after Phase 6)
+
+Today the boot script picks the board by hand: `zy_board=p282`
+in `p281-boot.txt` on the boot partition. The phase is to probe the
+board instead - the storage probed in U-Boot or on a first boot, the
+right tree chosen by what the hardware says - so a tester never has
+to know which board their box is. What "probe" means is Phase 5's
+answer: whether the storage type, the SDIO IDs or the DTB's
+compatible string is the reliable signal.
+
+## Phase 8 - the installer's row, the site, the release (far)
+
+`config/devices` gains the P281, the installer knows the box, the
+site says what it is - never before a tester passes a card. The
+gates are already written in LICENSING.md and must be cleared in
+order: a distributable card (one of the three FIP routes - the
+stock loader's `boot.scr`, written permission from Amlogic, or open
+signing tools with the user's own blobs), the branding pass (NOTICE
+7(e): boot animation, About, themes and site carry ZyperBox's own
+name and art, never upstream's), and the release checklist. Until
+then the project ships source and a build recipe, not a binary.
+
+## The hardware, as known now
 
 Full table with sources: `docs/devices/p281.md`, "The hardware" and
-"The two boards". In short: S905W (GXL, four A53, Mali-450 = Mesa Lima,
-OpenGL ES 2.0), P281 and P282 boards in the same boxes (X96 Mini, T95S1,
-TX3 Mini...), the deltas being the small parts a vendor swaps between
-runs - the Wi-Fi SDIO module (SSV6051P/SSV6501P or RTL8189E/FS, no
-mainline driver; an AP6330 would work, none reported) and the storage
-(eMMC on P281, raw NAND on some units and P282s, mainline
-`CONFIG_MTD_NAND_MESON` drives it once the tree names it). A P281 tree
-boots a P282 (the T95S1 finding: net and USB up, Wi-Fi unclaimed). The
-P212's DDR layout in the FIP is the bootloader's one board-specific bet.
+"The two boards". In short: S905W (GXL, four A53, Mali-450 = Mesa
+Lima, OpenGL ES 2.0), P281 and P282 boards in the same boxes (X96
+Mini, T95S1, TX3 Mini...), the deltas being the small parts a vendor
+swaps between runs - the Wi-Fi SDIO module (SSV6051P/SSV6501P or
+RTL8189E/FS, no mainline driver; an AP6330 would work, none
+reported) and the storage (eMMC on P281, raw NAND on some units and
+P282s, mainline `CONFIG_MTD_NAND_MESON` drives it once the tree
+names it). A P281 tree boots a P282 (the T95S1 finding: net and USB
+up, Wi-Fi unclaimed). The P212's DDR layout in the FIP is the
+bootloader's one board-specific bet. The one cpu-thermal zone's 58 C
+reading in `devices-check.c` is a stand-in from a scratch sysfs, not
+a measurement on a box - the first card's log says what the sensor
+really reads.
+
+## Checks - the state of verification
+
+What passes, what is still open, and where each is claimed. Nothing
+here has run on a box; the host checks are the project's own gate,
+and a check's green is only what the check can see.
+
+| Check | State | Claimed by |
+| --- | --- | --- |
+| `check-devicegen` | passes; whole with p281's card folder and config files | part 12 |
+| `check-devices` | passes, 1509 checks, and devices-lint | part 17 |
+| `check-device-compile` | passes; the Diatom port compiles beside r36s.c; the p281 line runs warning-free | part 18, the HUD fix |
+| `check-plastron-flavors` | passes; 6 flavors, the p281 flavor held to its defconfig | session 5, part 4 |
+| `check-bootslow` | passes | part 15 |
+| `check-desk` | passes: p281's panel, press, tap, control socket, zoom, unknown button and quit | part 16 |
+| `check-tour`, `check-inmodel`, `check-tour-chords` | pass with every handheld, p281 included | part 14 |
+| `check-tour-shots` | passes every handheld in both themes | part 19 |
+| `check-platform-hooks` | **not run** - no SDL2 headers to link it on the machine the sessions run on; CI's job on the pull request | session 5, still open |
+| the bootloader build | **first build running** in the WSL Docker; not yet complete at this writing | the follow-up commits |
+| everything on a real box | **not run** | - |
 
 ## Session log
 
@@ -92,6 +530,20 @@ P212's DDR layout in the FIP is the bootloader's one board-specific bet.
   the pull request); the dts patch is proven to apply to the v7.1.2
   Makefile it names. The bootloader was *not* built (no Docker here):
   `make p281-bootloader` on a Docker host makes it.
+- **2026-12-09** (Phase 4): parts 1-19 as described above, the HUD fix
+  the checks caught, the README rebrand, LICENSING.md with the release
+  gate, and the four follow-ups - the card and bootloader targets made
+  real with the FIP out of the tree, the SPDX lines on the new files,
+  `docs/devices/p281.md` brought current, plastron's notices carrying
+  the P281 section. Docker installed in the WSL; the first bootloader
+  build running. All on the branch `zyperbox/p281-foundation`, all by
+  josepilas, all in one day.
+- **2026-12-09** (this rewrite): this file rewritten to match the branch
+  head. It had said Phase 4 was "not started" and ended its session log
+  at session 5, while the branch held parts 1-19, the HUD fix, the
+  rebrand, LICENSING.md and the follow-ups. The phase map, the Phase 4
+  section, the checks' table, the session log, the open questions and
+  the next steps are now what the branch holds.
 - **Sessions 1-4** (before this file): repository inspection only, no
   commits - the failure this file exists to prevent.
 
@@ -103,7 +555,77 @@ P212's DDR layout in the FIP is the bootloader's one board-specific bet.
   (`docs/devices/p281.md`, "What to ask a tester").
 - Whether the P212's `acs.bin` starts every RAM bin, or a unit's own is
   needed.
-- The no-battery/no-panel profile shape for Phase 4: a `mains_power`
-  field beside `dev_wifi`'s, or a wider `power` struct - a design
-  decision to take with the porting.md rules in hand, said in the Phase 4
-  pull request.
+- Whether the SCPI sensor answers the thermal zone, and what the zone
+  really reads (the 58 C in `devices-check.c` is a scratch-sysfs
+  stand-in).
+- Whether Lima binds to the Mali-450 on the meson DRM driver, and
+  whether the first present takes the display from the splash.
+- Whether a Nintendo-order pad sends A and B the other way round
+  (the first test card's log says each axis's range and flat, and each
+  pad's own order).
+- The NAND node in the P282 tree, read out of a unit's own stock tree
+  (Phase 6).
+- Which of the three FIP routes makes a distributable card (the stock
+  loader's `boot.scr`, written permission, open signing tools with the
+  user's own blobs) - a decision for Phase 8, not a guess now.
+- **Answered:** the no-battery/no-panel profile shape for Phase 4 - a
+  `bool battery` field in `device_profile` beside `dev_wifi`'s place,
+  asked as `plat_has_battery`, with DEV_BRIGHT_NONE first in
+  `dev_bright` for the level keys' absent answer. Not a `mains_power`
+  field, not a wider `power` struct: the field says what the launcher
+  asks (does this device have a battery), and every profile states
+  its value.
+
+## What is next, in order
+
+1. Watch the first bootloader build in the WSL Docker; when it
+   completes, keep `u-boot-p281.bin` in the build volume and record
+   the result here (built clean, or what failed).
+2. `make p281` into `out/p281-sdcard.img` and write the first test
+   card.
+3. Run `check-platform-hooks` (CI, or a machine with SDL2 headers)
+   and record it green - the one unclaimed box in Phase 4.
+4. Boot the card on a P281 box; bring the serial log and the
+   `device_log` back; fill the hardware tables in
+   `docs/devices/p281.md`; strike the first three open questions.
+5. The same on a P282 box; land the NAND node and the Wi-Fi facts.
+6. Phase 6's driver decision, Phase 7's board pick, and only then
+   Phase 8's release gates.
+
+## The commits
+
+Every commit on the branch `zyperbox/p281-foundation`, all
+2026-12-09, all by josepilas, in the order they landed. The branch
+head at this writing is `341ae6d0`.
+
+| Short | Title |
+| --- | --- |
+| `6b504366` | ZyperBox: the P281 board, the P282 variant, and the Amlogic bootloader recipe (Phases 2 and 3) |
+| `f8b17190` | ZyperBox: the P282 dts patch, the bootloader scripts, and the p281 targets in plastron's Makefile |
+| `3b286460` | ZyperBox: the worklog, the apply guide, and the P281 device page |
+| `edfbc546` | ZyperBox: the P281 becomes a device (Phase 4), part 1 of 8: the device joins the list |
+| `8f374145` | ZyperBox: the P281 becomes a device (Phase 4), part 2 of 8: the profile, the platform layer, the build |
+| `5b1b0c36` | ZyperBox: the P281 becomes a device (Phase 4), part 3 of 8: the platform layer and the card script |
+| `d3c52fc2` | ZyperBox: the P281 becomes a device (Phase 4), part 4 of 8: the flavor, the boot script, the splash, Mesa's Lima option |
+| `c6e2bff9` | ZyperBox: the P281 becomes a device (Phase 4), part 5: the defconfig takes its device and Lima |
+| `96e7a499` | ZyperBox: the P281 becomes a device (Phase 4), part 6: the battery field and the level keys' absent answer |
+| `3bac11cf` | ZyperBox: the P281 becomes a device (Phase 4), part 7: the battery field answered, every existing profile's value |
+| `b4a306dc` | ZyperBox: the P281 becomes a device (Phase 4), part 8: the profiles' battery values, named in part 7 but not in its file |
+| `30824b71` | ZyperBox: the P281 becomes a device (Phase 4), part 9: the Smart Pro's and the R36S's battery values |
+| `a9ea8540` | ZyperBox: the P281 becomes a device (Phase 4), part 10: the battery field's uses in the launcher |
+| `8412337c` | ZyperBox: the P281 becomes a device (Phase 4), part 11: the Controls pages' level rows |
+| `599768d3` | ZyperBox: the P281 becomes a device (Phase 4), part 12: the card script, named in part 3 but not in its files |
+| `4bf9b455` | ZyperBox: the P281 becomes a device (Phase 4), part 13: handhelds.h whole, as make device-files writes it |
+| `693b8179` | ZyperBox: the P281 becomes a device (Phase 4), part 14: the tutorial skips the level keys' lessons on a device with none |
+| `c24eeb78` | ZyperBox: the P281 becomes a device (Phase 4), part 15: check-bootslow has the box's boot set |
+| `61a651c7` | ZyperBox: the P281 becomes a device (Phase 4), part 16: desk mode runs the box's 1280x720 screen |
+| `67a701d5` | ZyperBox: the P281 becomes a device (Phase 4), part 17: check-devices holds the box's profile, build and canvas |
+| `e71d7d12` | ZyperBox: the P281 becomes a device (Phase 4), part 18: check-device-compile syntax-checks the box's Diatom port |
+| `d0eca95f` | ZyperBox: the P281 (Phase 4), part 19: the shot check follows the lesson block on a device with no handheld |
+| `020de730` | ZyperBox: a README for the fork, not ZyperOS's |
+| `084f38ab` | ZyperBox: LICENSING.md, the inventory and the P281 release gate |
+| `8a2a5fd7` | diatom: the HUD sensor paths are defaults a port can set |
+| `f4306e19` | plastron: the P281's card and bootloader targets, with the FIP out of the tree |
+| `c65ddb68` | P281: the new files state their license with SPDX |
+| `50b61549` | p281.md: the build keeps the FIP, the checks and the release gates are current |
+| `341ae6d0` | plastron's notices: the P281 and Amlogic's FIP |
