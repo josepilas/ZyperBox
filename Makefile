@@ -2544,6 +2544,8 @@ check-device-compile:
 		diatom/port/pixel2.c diatom/port/rumble_evdev.c diatom/port/panelgamma.c; \
 	echo "  diatom: port/r36s.c (port/pixel2.c with the R36S's keys)"; \
 	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/r36s.c; \
+	echo "  diatom: port/p281.c (port/pixel2.c with the box's keys)"; \
+	$(CC) $$F $$D $$(pkg-config --cflags sdl2 egl glesv2 gbm libdrm) diatom/port/p281.c; \
 	echo "  portkeys: tools/portkeys.c, whole, for each handheld that carries it (ZYDEV_HELPERS),"; \
 	echo "    with its platform layer's hardware (tools/pkdev_<backend>.c)"; \
 	for d in $(DEVICE_IDS); do \
