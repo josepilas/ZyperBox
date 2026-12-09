@@ -1,0 +1,14 @@
+# FLAVOR=p281 (make p281): ZyperBox's first card for the Amlogic P281
+# reference board, the S905W TV boxes (the X96 Mini and its kin; ZyperOS's
+# docs/devices/p281.md): mainline Linux 7.1.2 and mainline U-Boot, no vendor
+# kernel and no vendor patches. A test card, not a handheld's system: the
+# launcher in it is the Pixel 2's (plastron/buildroot/Config.in's default,
+# BR2_PLASTRON_DEVICE), which will not come up on a box, and the card is for
+# what the first tests ask (WORKLOG.md, Phase 5): does it start, what the
+# serial console says, which storage a board has, which Wi-Fi chip answers.
+# p281 is not a ZyperOS handheld yet (not in config/handhelds), so no DEVICE
+# here: it joins with its profile and platform layer (WORKLOG.md, Phase 4;
+# docs/porting.md steps 1 and 2). scripts/flavor.sh says what each line is.
+DEFCONFIG=p281_defconfig
+FRAGMENTS=zyperos/zyperos.config zyperos/ports.config p281/p281.config
+OUTPUT=/work/output-p281

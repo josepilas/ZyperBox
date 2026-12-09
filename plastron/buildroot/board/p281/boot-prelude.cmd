@@ -1,0 +1,38 @@
+# The P281's part of boot.scr; board/zyperos/bootstate.cmd (which slot
+# boots, the same on every board) and board/p281/boot-slots.cmd follow. The
+# addresses are U-Boot's own for Amlogic (include/configs/meson64.h), not
+# this board's guess; the R36S's prelude (board/r36s/boot-prelude.cmd) says
+# why each line is what it is for its board.
+#
+# The boards: a card starts either the P281's tree (mainline's own,
+# meson-gxl-s905w-p281.dtb) or the P282's (meson-gxl-s905w-p282-zyperos.dtb,
+# board/p281/dts), by zy_board= in p281-boot.txt: the two differ in the
+# Wi-Fi module and the storage, and which tree a box needs is the first
+# test's question (docs/devices/p281.md, "The two boards"). A P281 tree
+# boots a P282, so the P281 is the default.
+setenv kernel_addr_r 0x08080000
+setenv fdt_addr_r 0x08008000
+# The card the box starts: the SD card behind the eMMC on a GXL box, which
+# is what the community's P281 trees run on these boards (Armbian's
+# uEnv.ini on an X96 mini names mmcblk1). Untried on a box: the first
+# start's log says which device the card is, and p281-boot.txt's zy_root
+# overrides this without a rebuild.
+setenv zy_root /dev/mmcblk1p
+setenv zy_board p281
+setenv zy_dtb meson-gxl-s905w-p281.dtb
+# The serial console (the AO UART, ttyAML0 at 115200) is the first cards'
+# way in: docs/devices/p281.md, "The serial console". console=tty0 beside
+# it, so the HDMI display shows the kernel's words too. panic=10, so a
+# start that stops anywhere restarts the card.
+setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 panic=10 loglevel=7"
+# The tester's own settings, KEY=VALUE lines (zy_board=, zy_dtb=, zy_root=,
+# zy_args=), read over the ones above. Loaded where the kernel goes next,
+# as nothing else is there yet, the R36S's way (board/r36s/boot-prelude.cmd).
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /p281-boot.txt; then
+	env import -t ${kernel_addr_r} ${filesize}
+fi
+# zy_board=p282 picks the P282's tree, unless the tester named a tree of
+# their own (zy_dtb), which wins either way
+if test "${zy_board}" = "p282"; then
+	setenv zy_dtb meson-gxl-s905w-p282-zyperos.dtb
+fi

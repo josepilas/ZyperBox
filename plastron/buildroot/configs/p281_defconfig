@@ -1,0 +1,144 @@
+# P281 (Amlogic S905W, ZyperBox: docs/devices/p281.md): a first test card
+# for the P281 and P282 reference boards inside the S905W TV boxes. The
+# system is the Pixel 2's shape (configs/px2_defconfig, whose comments say
+# why each line is there) with a mainline-only kernel: kernel.org 7.1.2, no
+# ROCKNIX patches (those are RK3326), the generic arm64 defconfig with
+# board/p281/linux-p281.fragment over it, and the P282's device tree beside
+# mainline's own P281 one (patches/linux). The launcher is the Pixel 2's and
+# will not come up on a box; the card is for the boot, the serial log, the
+# storage and the Wi-Fi facts (docs/devices/p281.md, "A test card").
+# Untried on a box. ZyperOS goes on top: board/zyperos/zyperos.config and
+# board/p281/p281.config, merged in by scripts/build.sh (FLAVOR=p281,
+# make p281). No BR2_PLASTRON_DEVICE: p281 is no ZyperOS handheld yet, and
+# the default (the Pixel 2's, plastron/buildroot/Config.in) is what the
+# test card carries.
+
+# CPU and toolchain. The S905W is four Cortex-A53 (meson-gxl-s905w-p281.dts,
+# upstream Linux). glibc, so prebuilt libretro cores and Diatom run as built.
+BR2_aarch64=y
+BR2_cortex_a53=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_15_X=y
+BR2_KERNEL_HEADERS_6_19=y
+
+# System: busybox init, devtmpfs, no udev
+BR2_TARGET_GENERIC_HOSTNAME="p281"
+BR2_TARGET_GENERIC_ISSUE="p281"
+BR2_INIT_BUSYBOX=y
+# No logger, kernel logger or cron: see the fragment; then the ports' applets (pgrep,
+# pkill...), board/zyperos/ports-busybox.fragment, the same on every board
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/px2/busybox.fragment $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/ports-busybox.fragment"
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+# No getty: see board/px2/rootfs-overlay/etc/inittab
+# BR2_TARGET_GENERIC_GETTY is not set
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/p281/post-image.sh"
+
+# Kernel: mainline alone. The generic arm64 defconfig carries every Amlogic
+# GXL driver (meson DRM, Lima for the Mali-450, MMC, the internal Ethernet
+# PHY, the SDIO bus the Wi-Fi chips sit on), and linux-p281.fragment holds
+# what a card needs on top: the root's squashfs, the pads and drives on the
+# USB host ports, the Wi-Fi chips mainline knows. The device trees are
+# mainline's own P281 (upstream since 2018, unmodified) and the P282's
+# file, which board/p281's patch adds (the boards differ in the Wi-Fi
+# module and the storage; docs/devices/p281.md, "The two boards").
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.1.2"
+BR2_LINUX_KERNEL_PATCH="$(BR2_EXTERNAL_PX2_PATH)/board/p281/patches/linux"
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_DEFCONFIG="defconfig"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/p281/linux-p281.fragment"
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="amlogic/meson-gxl-s905w-p281 amlogic/meson-gxl-s905w-p282-zyperos"
+BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
+BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
+
+# Access over the cable from a computer, as on the Pixel 2 (though a box's
+# own USB port is a host port; this is for a USB-Ethernet or USB-Wi-Fi link
+# while the wired Ethernet is not up, and for the first starts' reports)
+BR2_PACKAGE_DROPBEAR=y
+
+# Images: FAT boot partition and one card image (board/p281/genimage.cfg);
+# the root is the squashfs below
+# BR2_TARGET_ROOTFS_EXT2 is not set
+# BR2_TARGET_ROOTFS_TAR is not set
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+
+# The display, from userspace: the splash and Diatom drive it through libdrm
+BR2_PACKAGE_LIBDRM=y
+
+# Graphics: no GPU driver yet. The S905W's Mali-450 is Mesa's Lima, which
+# plastron's Mesa package (mesa3d-px2, the Panfrost one) does not build; the
+# test card draws as QEMU's image does (configs/qemu_defconfig), with Mesa's
+# llvmpipe on dumb buffers, and Lima comes to the package with the platform
+# layer (WORKLOG.md, Phase 4). SDL2 on KMSDRM either way.
+BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_MESA3D_PX2_LLVMPIPE=y
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+
+# ZyperOS's equalizer for ports: a LADSPA plugin alsa-lib's ladspa PCM runs
+BR2_PACKAGE_ZYPEROS_EQ=y
+
+# Sound: ZyperOS, Diatom (through SDL2) and the ports talk to ALSA directly.
+# The GXL sound path is the AIU card of the shared P281 base (HDMI and
+# SPDIF; meson-gx-p23x-q20x.dtsi), untried on a box
+BR2_PACKAGE_ALSA_LIB=y
+
+# Time zones, so local time can be any of them: ZyperOS's Date & Time chooses
+# one and sets TZ itself. The hardware clock keeps UTC, which is also the
+# system's own zone.
+BR2_TARGET_TZ_INFO=y
+
+# The data partition for games and saves (rootfs-overlay/etc/init.d/
+# datapart): sfdisk and partx add it on the first boot, mkfs.exfat formats
+# it and fsck.exfat repairs it
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_UTIL_LINUX_PARTX=y
+BR2_PACKAGE_EXFATPROGS=y
+
+# Wi-Fi: the S905W boxes' own chips are SDIO ones the kernel has no driver
+# for (SSV6051P/SSV6501P, RTL8189E/FS; docs/devices/p281.md, "Wi-Fi"), so
+# the card follows a USB adapter as the Pixel 2's does, with Realtek's
+# firmware for the chips rtl8xxxu and rtw88 drive. Broadcom's firmware is
+# for the boxes whose SDIO module is an AP6330 (brcmfmac), which mainline
+# does drive: the P281's device tree names the bus, and a unit with one is
+# what the first test says (untried). wpa_supplicant and wpa_cli, which
+# ZyperOS drives (src/wifi.c), over nl80211, as on the Brick
+BR2_PACKAGE_LINUX_FIRMWARE=y
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88=y
+BR2_PACKAGE_LINUX_FIRMWARE_BRCM=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+# And the wireless regulatory database, so the adapter follows the country's
+# rules rather than the kernel's conservative world ones
+BR2_PACKAGE_WIRELESS_REGDB=y
+# curl, which ZyperOS's online features run (src/net.c: scraping,
+# RetroAchievements), over OpenSSL, as on the Brick; ZyperOS brings its own
+# CA bundle
+BR2_PACKAGE_LIBCURL=y
+BR2_PACKAGE_LIBCURL_CURL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+
+# The root read-only, squashfs with LZ4 (board/p281/genimage.cfg and
+# boot-prelude.cmd). Read-only, Buildroot points /etc/dropbear into RAM, so
+# dropbear makes its host key at each boot rather than writing one to the
+# root. And no random seed script (urandom-scripts), which keeps its seed
+# on the root: datapart keeps it on the card instead, and uses it before
+# ZyperOS starts
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_LZ4=y
+BR2_TARGET_ROOTFS_SQUASHFS_BS_256K=y
+# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
+# BR2_PACKAGE_URANDOM_SCRIPTS is not set

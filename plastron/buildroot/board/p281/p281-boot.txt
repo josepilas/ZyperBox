@@ -1,0 +1,27 @@
+# The P281 card's boot settings, read by its boot script before it starts
+# Linux. Edit on any computer; a line starting with # is off.
+#
+# THE TWO BOARDS: S905W boxes come on the P281 board and on the P282, and
+# they differ in the small parts a vendor swaps between runs - the Wi-Fi
+# module and the storage (NAND where the P281 has eMMC). With nothing set
+# here the card boots the P281's tree, which starts a P282 too: wired
+# network and USB work, the Wi-Fi chip may not (it has no driver in
+# mainline Linux, whichever module the board has). If the box reports P282
+# on its own firmware (AIDA64's board line, or the label on the PCB), take
+# the # off the next line:
+#zy_board=p282
+#
+# The device tree, named directly, wins over zy_board= (the P281's or the
+# P282's own from this partition, or another one put beside them):
+#zy_dtb=meson-gxl-s905w-p281.dtb
+#
+# The card the box starts from. The script's guess is /dev/mmcblk1p (the SD
+# card behind the eMMC); if the first start stops at "Waiting for root
+# device", read the card's own name from the serial console's log lines
+# about mmc and write it here, p included:
+#zy_root=/dev/mmcblk1p
+#
+# The kernel's line, for debugging (the serial console is ttyAML0 at
+# 115200, board/p281's UART pads; docs/devices/p281.md, "The serial
+# console"):
+#zy_args=rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 panic=0 loglevel=8

@@ -1,0 +1,8 @@
+# The card's games partition (board/px2/rootfs-overlay/etc/init.d/datapart):
+# ZyperOS's, as on the Pixel 2, the repair's report in the Pixel 2's folder
+# (the launcher this card carries is the Pixel 2's; WORKLOG.md, Phase 4
+# gives the P281 its own). Its boot partition's label (genimage.cfg), where
+# setuplog writes the first start's zyperos-setup.txt.
+DATA_LABEL=ZYPEROS
+CHECK_LOG=.userdata/pixel2/logs/card-check.txt
+BOOT_LABEL=P281BOOT

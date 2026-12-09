@@ -1,0 +1,10 @@
+# plastron's /usr/sbin/crashlog on ZyperOS for the P281: board/zyperos's
+# (its rootfs-overlay/etc/default/crashlog) with the box's own boot
+# partition's label (genimage.cfg), where setuplog writes the first start's
+# zyperos-setup.txt and crashlog its reports: both looked for the Pixel 2's
+# PX2BOOT alone on the R36S until its own label was here (docs/devices/
+# r36s.md), and a box's first start has the serial console alone besides
+# this. The launcher in this card is the Pixel 2's, so its reports go into
+# .userdata/pixel2/logs until the P281 has its own (WORKLOG.md, Phase 4).
+CRASH_DIR=/mnt/SDCARD/.userdata/pixel2/logs
+BOOT_LABEL=P281BOOT

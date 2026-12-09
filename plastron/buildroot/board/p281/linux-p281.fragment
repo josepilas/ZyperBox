@@ -1,0 +1,71 @@
+# The P281's kernel config: the generic arm64 defconfig with what a
+# ZyperOS card needs on the S905W boards. The defconfig already carries the
+# Amlogic GXL drivers (meson DRM with its DW-HDMI, Lima for the Mali-450,
+# the MMC controllers, the internal Ethernet PHY, the SDIO bus the Wi-Fi
+# chips sit on, the AO UART, IR, the watchdog); these lines hold the ones a
+# card boots from and the parts the generic defconfig builds as modules.
+# Untried on a box: the first test card's log says what was missing
+# (docs/devices/p281.md, "A test card"). scripts/build.sh merges this in
+# (the kernel's merge_config.sh) and says if a line here did not hold.
+
+# The root: squashfs with LZ4 (genimage.cfg, boot-prelude.cmd)
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_LZ4=y
+CONFIG_LZ4_DECOMPRESS=y
+# The games partition, and the boot partition's FAT
+CONFIG_EXT4_FS=y
+CONFIG_VFAT_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+
+# Built in, not modules: the card boots before anything loads them. The MMC
+# controllers (the SD card the box starts from, the eMMC beside it), the
+# SDIO bus the Wi-Fi chips sit on, the display, the network, the console
+CONFIG_MMC_MESON_GX=y
+CONFIG_PHY_MESON_GXL_USB2=y
+CONFIG_USB_DWC2=y
+CONFIG_USB_DWC2_HOST=y
+CONFIG_DRM_MESON=y
+CONFIG_DRM_MESON_DW_HDMI=y
+CONFIG_DWMAC_MESON=y
+CONFIG_MESON_GXL_PHY=y
+CONFIG_SERIAL_MESON=y
+CONFIG_SERIAL_MESON_CONSOLE=y
+
+# The pads and drives on the USB host ports: a USB gamepad (the box has no
+# buttons of its own) and a USB Wi-Fi adapter, with SDL2 and ZyperOS
+# reading them through evdev
+CONFIG_USB_HID=y
+CONFIG_INPUT_EVDEV=y
+CONFIG_JOYSTICK_XPAD=y
+CONFIG_USB_STORAGE=y
+
+# Wi-Fi: the kernel's own drivers for the chips mainline knows. The S905W
+# boxes' own SDIO chips (SSV6051P, SSV6501P, RTL8189E/FS) have no mainline
+# driver (docs/devices/p281.md, "Wi-Fi"); a USB adapter works, and an
+# AP6330 module (brcmfmac) answers on the SDIO bus where a unit has one
+CONFIG_CFG80211=y
+CONFIG_BRCMFMAC=y
+CONFIG_BRCMFMAC_SDIO=y
+CONFIG_RTL8XXXU=y
+
+# The P282 boards' NAND: Amlogic's NFC controller, which the P281's eMMC
+# boards never see (no device on the bus). The device tree's node for it is
+# the P282's to add, from its own stock tree (docs/devices/p281.md, "The
+# two boards"); the driver is here so the tree only needs the node
+CONFIG_MTD_NAND_MESON=y
+CONFIG_MTD_NAND_RAW=y
+
+# Sound: the AIU card of the shared P281 base (HDMI and SPDIF;
+# meson-gx-p23x-q20x.dtsi), with its HDMI codec
+CONFIG_SND_SOC_MESON_AIU=y
+CONFIG_SND_SOC_HDMI_CODEC=y
+
+# The GXL watchdog (the GXBB one; GXL uses the same), so a start that stops
+# anywhere resets, and plastron's hwdog can pet it from init
+CONFIG_MESON_GXBB_WATCHDOG=y
+CONFIG_WATCHDOG_NOWAYOUT=y
+
+# The AO UART's console (ttyAML0), the first tests' way in: the boot
+# partition's script puts it on the kernel's line (boot-prelude.cmd)
+# already in the defconfig; kept here so a trim cannot lose it
