@@ -426,20 +426,28 @@ static void codes(const device_profile *p)
 	ck(!ie_key(&r.e, &r.sk, 0x2ff, 1) && ie_code(p, 0x2ff) == IN_NONE, "%s: a code it has none for is nothing",
 	   p->id);
 
-	/* MENU and a volume key: brightness where it has no keys for it */
-	rig_init(&r, p);
-	key(&r, code_of(p, IN_MENU), 1);
-	key(&r, code_of(p, IN_VOLUP), 1);
-	key(&r, code_of(p, IN_VOLUP), 0);
-	key(&r, code_of(p, IN_MENU), 0);
-	idle(&r);
-	if (p->chords.bright == DEV_BRIGHT_MENU_VOL)
-		ck(r.presses[IN_BRIGHTUP] == 1 && !r.presses[IN_VOLUP] && !r.presses[IN_MENU],
-		   "%s: MENU+VOL+ is brightness up, and MENU opens nothing", p->id);
-	else
-		ck(r.presses[IN_VOLUP] == 1 && !r.presses[IN_BRIGHTUP] && r.presses[IN_MENU] == 1,
-		   "%s: MENU+VOL+ is the volume, and MENU still opens", p->id);
-	ck(r.st.held[IN_MENU] == false && r.st.held[IN_VOLUP] == false, "%s: and the hand is empty", p->id);
+	/* MENU and a volume key: brightness where it has no keys for it, and no
+	 * level keys at all where it has none (the P281: a pad has none and HDMI
+	 * has no backlight, so no code may answer volume or brightness) */
+	if (p->chords.bright == DEV_BRIGHT_NONE) {
+		ck(code_of(p, IN_VOLUP) < 0 && code_of(p, IN_VOLDN) < 0 &&
+		   code_of(p, IN_BRIGHTUP) < 0 && code_of(p, IN_BRIGHTDN) < 0,
+		   "%s: no volume or brightness key at all", p->id);
+	} else {
+		rig_init(&r, p);
+		key(&r, code_of(p, IN_MENU), 1);
+		key(&r, code_of(p, IN_VOLUP), 1);
+		key(&r, code_of(p, IN_VOLUP), 0);
+		key(&r, code_of(p, IN_MENU), 0);
+		idle(&r);
+		if (p->chords.bright == DEV_BRIGHT_MENU_VOL)
+			ck(r.presses[IN_BRIGHTUP] == 1 && !r.presses[IN_VOLUP] && !r.presses[IN_MENU],
+			   "%s: MENU+VOL+ is brightness up, and MENU opens nothing", p->id);
+		else
+			ck(r.presses[IN_VOLUP] == 1 && !r.presses[IN_BRIGHTUP] && r.presses[IN_MENU] == 1,
+			   "%s: MENU+VOL+ is the volume, and MENU still opens", p->id);
+		ck(r.st.held[IN_MENU] == false && r.st.held[IN_VOLUP] == false, "%s: and the hand is empty", p->id);
+	}
 
 	/* L2 and R2 together: the battery's lights where it has them */
 	rig_init(&r, p);
@@ -673,6 +681,9 @@ static void tutorial(const device_profile *p)
 	tour_menu_keys(IN_L1, IN_L2, "MENU+L1", "MENU+L2");
 	tour_lock_hold(2000);
 	for (s = TOUR_FIRST_LESSON; s < TOUR_FIRST_LESSON + TOUR_LESSONS; s++) {
+		/* A device with no level keys at all (the P281) has neither the
+		 * volume's nor the brightness's lesson: no code may answer them */
+		if (p->chords.bright == DEV_BRIGHT_NONE && (s == TOUR_VOL || s == TOUR_BRIGHT)) continue;
 		/* Every code alone */
 		for (i = 0; i < p->input.n_keys; i++) {
 			const in_button b = p->input.keys[i].b;
@@ -829,6 +840,23 @@ static void tutorial(const device_profile *p)
 		stick(&r, DEV_STICK_R, 1, 0);
 		stick(&r, DEV_STICK_R, 0, 0);
 		ck(!r.t.over && !r.t.wrong, "%s: the right stick at the finish is nothing", p->id);
+	}
+
+	/* A device with no level keys (the P281): its tour has eleven lessons,
+	 * and SELECT's reward comes on to POWER, never to VOL or BRIGHT */
+	if (p->chords.bright == DEV_BRIGHT_NONE) {
+		rig_init(&r, p);
+		tour_on(&r, TOUR_SELECT);
+		ck(tour_segments(&r.t) == TOUR_LESSONS - 2 + TOUR_CHOICES - 1 &&
+		   tour_segment(&r.t) == TOUR_SELECT - TOUR_FIRST_LESSON,
+		   "%s: eleven lessons and three choices in its strip, SELECT the tenth", p->id);
+		key(&r, code_of(p, IN_SELECT), 1);
+		key(&r, code_of(p, IN_SELECT), 0);
+		idle(&r);
+		ck(r.t.done, "%s: SELECT lands its lesson", p->id);
+		tour_tick(&r.t, r.now + DS_MS_TOUR_REWARD);
+		ck(r.t.step == TOUR_POWER, "%s: and its reward comes on to POWER, with no volume or brightness lesson",
+		   p->id);
 	}
 	(void)also;
 }

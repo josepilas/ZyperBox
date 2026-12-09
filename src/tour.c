@@ -843,10 +843,13 @@ static void enter(tour *t, tour_step s, uint32_t now)
 }
 
 /* The step after `s`: the sticks' only on a handheld whose sticks can be
- * calibrated, the menu music's only on a card that has some */
+ * calibrated, the menu music's only on a card that has some, and neither of
+ * the level keys' lessons where the device has none (DEV_BRIGHT_NONE, the
+ * P281: a pad has no volume or brightness keys, and HDMI has no backlight) */
 static tour_step next_step(const tour *t, tour_step s)
 {
 	s = (tour_step)(s + 1);
+	if ((s == TOUR_VOL || s == TOUR_BRIGHT) && t->bright == DEV_BRIGHT_NONE) s = TOUR_POWER;
 	if (s == TOUR_STICKS && !t->sticks) s = TOUR_THEME;
 	if (s == TOUR_MUSIC && !t->music) s = TOUR_FINISH;
 	return s;
@@ -881,18 +884,27 @@ void tour_sticks_at(tour *t, int stage, int stick)
 	t->sticks_stick = g_sticks_stick = stick ? 1 : 0;
 }
 
+/* The lessons this tour has: the P281, with no level keys at all, has
+ * neither the volume's nor the brightness's (DEV_BRIGHT_NONE) */
+static int lessons(const tour *t)
+{
+	return TOUR_LESSONS - (t->bright == DEV_BRIGHT_NONE ? 2 : 0);
+}
+
 int tour_segments(const tour *t)
 {
-	return TOUR_LESSONS + (t->sticks ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
+	return lessons(t) + (t->sticks ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
 }
 
 int tour_segment(const tour *t)
 {
 	if (t->step == TOUR_LANG || t->step == TOUR_WELCOME) return -1;
 	if (t->step == TOUR_FINISH) return tour_segments(t);
-	if (t->step == TOUR_STICKS) return TOUR_LESSONS;
-	if (tour_choice_of(t->step) >= 0) return TOUR_LESSONS + (t->sticks ? 1 : 0) + tour_choice_of(t->step);
-	return t->step - TOUR_FIRST_LESSON;
+	if (t->step == TOUR_STICKS) return lessons(t);
+	if (tour_choice_of(t->step) >= 0) return lessons(t) + (t->sticks ? 1 : 0) + tour_choice_of(t->step);
+	/* Its place among the lessons; past SELECT the P281's two missing ones
+	 * are not counted, so POWER's reward fills the last segment */
+	return t->step - TOUR_FIRST_LESSON - (t->bright == DEV_BRIGHT_NONE && t->step > TOUR_SELECT ? 2 : 0);
 }
 
 void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *model)

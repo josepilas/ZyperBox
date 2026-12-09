@@ -3,7 +3,8 @@
  * part the hand lights, every step in order and what each waits for, the
  * deaf start of a step for every key, START, the wrong presses and what
  * Zyper says to each, every button's name, POWER only in its own step, the
- * volume keys, the reward's hold, the loops' clocks, Zyper's moves (the
+ * volume keys, the two lessons a device with none leaves out (the P281),
+ * the reward's hold, the loops' clocks, Zyper's moves (the
  * rig's, the corner's rise and the hello's pop), the little shelf's colors
  * against config/systems.cfg, and `tour.done` saved only for a tour that is
  * seen. No SDL. */
@@ -50,10 +51,12 @@ static const tour_key RIGHT[TOUR_STEPS] = {
 };
 
 /* The step after `s` in a walk: the sticks step only with `sticks`, the
- * menu music's only with `music` */
-static tour_step walk_next(tour_step s, bool sticks, bool music)
+ * menu music's only with `music`, and the two level keys' lessons not at all
+ * on a device with none (`none`, the P281) */
+static tour_step walk_next(tour_step s, bool sticks, bool music, bool none)
 {
 	s = (tour_step)(s + 1);
+	if (none && (s == TOUR_VOL || s == TOUR_BRIGHT)) s = TOUR_POWER;
 	if (s == TOUR_STICKS && !sticks) s = TOUR_THEME;
 	if (s == TOUR_MUSIC && !music) s = TOUR_FINISH;
 	return s;
@@ -63,28 +66,37 @@ static tour_step walk_next(tour_step s, bool sticks, bool music)
  * lesson, the sticks' measure kept where the handheld has the step
  * (`sticks`), a look and an A per choice, the finish's A; each rewarded
  * and the next on by itself. With menu music on the card (`music`), four
- * choices, else three. */
-static void walk(bool fn, bool music, bool sticks)
+ * choices, else three. A device with no level keys (`c`'s DEV_BRIGHT_NONE,
+ * the P281) walks eleven lessons, SELECT's reward going straight to POWER. */
+static void walk(const dev_chords *c, const td_model *m, bool music, bool sticks)
 {
 	tour t;
 	uint32_t now = T0;
 	int s, rewards = 0;
+	const bool none = c->bright == DEV_BRIGHT_NONE;
+	const int lessons = TOUR_LESSONS - (none ? 2 : 0);
 	const tour_step last = music ? TOUR_MUSIC : TOUR_SOUNDS;
 
-	printf("the whole tour, %s, %s, %s:\n", fn ? "MENU+VOL brightness" : "F1/F2 brightness",
+	printf("the whole tour, %s, %s, %s:\n",
+	       none ? "no level keys" : c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL brightness"
+	                                                                   : "F1/F2 brightness",
 	       music ? "menu music" : "no menu music", sticks ? "the sticks step" : "no sticks");
 	/* From the welcome: the language step before it has a check of its own */
-	tour_pose(&t, TOUR_WELCOME, now, 0, -1, DEV(fn));
+	tour_pose(&t, TOUR_WELCOME, now, 0, -1, c, m);
 	tour_set_music(&t, music);
 	tour_set_sticks(&t, sticks);
 	ck(t.step == TOUR_WELCOME && !t.over, "it starts on the welcome");
+	ck(tour_segments(&t) == lessons + sticks + TOUR_CHOICES - !music,
+	   "the strip counts its lessons, the sticks and the choices");
 	now += 300;
 	ck(tour_press(&t, TK_A, now) == DS_SOUND_ACCEPT, "A on the welcome is accept");
 	ck(t.step == TOUR_MOVE, "and the move step comes on");
-	for (s = TOUR_MOVE; s <= (int)last; s = walk_next((tour_step)s, sticks, music)) {
+	for (s = TOUR_MOVE; s <= (int)last; s = walk_next((tour_step)s, sticks, music, none)) {
 		int snd;
 
 		ck(t.step == (tour_step)s, "the steps come in 11.10's order");
+		if (none && s == TOUR_POWER)
+			ck(tour_segment(&t) == lessons - 1, "POWER is the last of its eleven lessons");
 		if (tour_choice_of(t.step) >= 0) {
 			const int c = tour_choice_of(t.step);
 
@@ -130,10 +142,10 @@ static void walk(bool fn, bool music, bool sticks)
 			ck(t.kept[tour_choice_of((tour_step)s)] == 1, "A keeps the choice looked at");
 		now += DS_MS_TOUR_REWARD;
 		tour_tick(&t, now);
-		ck(t.step == walk_next((tour_step)s, sticks, music), "and then the next step comes on by itself");
+		ck(t.step == walk_next((tour_step)s, sticks, music, none), "and then the next step comes on by itself");
 		ck(t.had_reward && t.last_step == (tour_step)s, "with the last reward still going");
 	}
-	ck(rewards == TOUR_LESSONS + sticks + TOUR_CHOICES - !music, "a reward a lesson, the sticks and a choice");
+	ck(rewards == lessons + sticks + TOUR_CHOICES - !music, "a reward a lesson, the sticks and a choice");
 	ck(t.step == TOUR_FINISH, "the finish follows the last choice");
 	ck(tour_press(&t, TK_A, now + 599) == TOUR_QUIET && !t.over,
 	   "the finish is deaf for 600 ms, so the A of the last reward does not end it");
@@ -1302,9 +1314,12 @@ static void sticks(void)
 int main(void)
 {
 	language();
-	walk(false, false, false);
-	walk(true, true, false);
-	walk(false, true, true);
+	walk(DEV(false), false, false);
+	walk(DEV(true), true, false);
+	walk(DEV(false), true, true);
+	/* The P281, with no level keys: eleven lessons, its reward count and
+	 * strip's segments two fewer, and SELECT's reward goes on to POWER */
+	walk(&device_profile_p281.chords, NULL, true, true);
 	sticks();
 	choices();
 	deaf();

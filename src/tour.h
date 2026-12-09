@@ -17,8 +17,11 @@
  * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its
  * test of 1.1.1-test.3: the lesson locked the real launcher, and taught no
- * unlock of its own), music (SELECT), volume, brightness and power. Each is a press, not a reading, so
- * the minute it takes is spent with a thumb on the button rather than on a
+ * unlock of its own), music (SELECT), volume, brightness and power. Volume
+ * and brightness are left out on a device with no level keys at all (the
+ * P281: a pad has none, and HDMI has no backlight), the other eleven
+ * staying. Each is a press, not a reading, so the minute it takes is spent
+ * with a thumb on the button rather than on a
  * page of text; MENU > Controls stays the list to look things up in. The
  * shoulders ride on two of them as a note, with no step of their own: L1/R1
  * jump Move Around's little shelf, counting as no move, as Move Around takes
@@ -95,13 +98,16 @@ typedef enum {
 
 /* The thirteen steps that teach a button, or two pressed one after the
  * other (Leave a Game, MENU then X), together (Lock the Screen, MENU and
- * L2) or held together (Unlock the Screen, SELECT and START). */
+ * L2) or held together (Unlock the Screen, SELECT and START). A device with
+ * no level keys (DEV_BRIGHT_NONE, the P281) leaves out the volume's and the
+ * brightness's: eleven. */
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
 /* The four that ask, after them, and the sticks step between where the
  * handheld has it. The progress strip counts them all: 17, or 16 on a card
- * with no menu music, and one more with the sticks step. */
+ * with no menu music, and one more with the sticks step. With no level keys
+ * the two lessons are not there: 15, or 14, and one more with the sticks. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
 #define TOUR_CHOICE_MAX   4    /* the most any of them offers: the sounds' */
