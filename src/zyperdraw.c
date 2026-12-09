@@ -248,7 +248,7 @@ static int zyper_shadow_for(SDL_Renderer *r, float h)
 	if (slot < 0) {
 		if (!full_said)
 			fprintf(stderr, "zyper: no room for a shadow at %.0f tall, with %d "
-			        "sizes made; drawn without\n", h, ZYPER_SHADOWS);
+				"sizes made; drawn without\n", h, ZYPER_SHADOWS);
 		full_said = true;
 		return -1;
 	}
@@ -402,6 +402,18 @@ bool battery_now(int *pct, bool *charging)
 	static bool was;
 	uint32_t now = plat_now_ms();
 
+	/* Mains power (the profile's `battery`, the P281): no battery to
+	 * read, ever - the platform is not asked twice a second for a reading
+	 * it cannot give, the estimate has nothing to learn, and every caller
+	 * takes the false as no battery to draw (the corner, Diatom's disc) */
+	if (!plat_has_battery()) {
+		if (g_battery.valid || was) redraw_now();
+		memset(&g_battery, 0, sizeof g_battery);
+		was = false;
+		if (pct) *pct = -1;
+		if (charging) *charging = false;
+		return false;
+	}
 	if (battery_poll_update(&g_battery, now, plat_battery)) redraw_now();
 	/* A full charge asked for ends with the cable out, or full */
 	if (was && !g_battery.charging) charge_full_end();
@@ -448,6 +460,9 @@ bool battery_empty(void)
 	static batt_verdict verdict;
 	unsigned now = plat_now_ms();
 
+	/* Mains power (the profile's `battery`): never empty, and the
+	 * platform is not asked for a reading it cannot give */
+	if (!plat_has_battery()) return false;
 	if (!primed || now - last >= 5000) {
 		int  pct = -1, mv = 0, empty_mv = plat_profile()->batt_empty_mv;
 		bool charging = false, ok;
