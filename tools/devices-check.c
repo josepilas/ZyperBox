@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The device profiles (src/device/profile.h): every profile filled in, every
  * control it has printed with something, no control twice, and today's
- * answers for the GKD Pixel 2, the TrimUI Brick, the R36S and the host's `desktop`,
+ * answers for the GKD Pixel 2, the TrimUI Brick, the Smart Pro, the R36S, the
+ * P281 TV box and the host's `desktop`,
  * which the launcher's pixels depend on (docs/building.md,
  * Devices). The chip's temperature
  * from the zones a profile names, on a sysfs made in a scratch folder. Then
  * the choice of a profile by its id, as --device makes it on the host. Built
- * with all three profiles, as the host build is. No SDL. */
+ * with every profile, as the host build is. No SDL. */
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -249,6 +250,45 @@ static void r36s(void)
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
 }
 
+/* The P281: an Amlogic S905W TV box, mainline, a USB gamepad its only keys
+ * (docs/devices/p281.md, src/device/p281_profile.c) */
+static void p281(void)
+{
+	const device_profile *p = &device_profile_p281;
+	const dev_button *menu = dev_button_of(p, IN_MENU);
+
+	ck(!strcmp(p->id, "p281") && !strcmp(p->userdata, "p281") && !strcmp(p->boot_label, "P281BOOT"),
+	   "p281: its id, folder and boot label");
+	ck(p->screen.panel_w == 1280 && p->screen.panel_h == 720 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 16 && p->screen.aspect_h == 9,
+	   "p281: its HDMI mode 1280x720, not turned, 16:9");
+	ck(near(p->screen.active_w_mm, 109.8f) && near(p->screen.active_h_mm, 61.8f),
+	   "p281: the Smart Pro's 109.8 x 61.8 mm stand-in for a TV's lit area");
+	ck(!p->screen.still, "p281: no still of the panel, the picture is the TV's");
+	ck(p->chords.bright == DEV_BRIGHT_NONE && !p->chords.menu_on_release && !p->chords.lr2_taps &&
+	   p->chords.home_chord && !p->chords.battery_chord && p->chords.stick_dpad,
+	   "p281: no level keys at all, no MENU on release, no L2/R2 taps, Home, the left stick the d-pad");
+	ck(!p->battery && p->batt_empty_mv == 0 && p->no_charge_limit,
+	   "p281: mains power, no battery to empty and no charge limit");
+	ck(!p->model && !p->model_borrowed, "p281: no model, a box has no handheld's shape to borrow");
+	ck(!p->bluetooth && p->gpu_shaders && p->gpu_frames && !p->speaker_mono && !p->coreopts,
+	   "p281: no Bluetooth, the Mali-450's shaders and GPU frames, one stereo stream, no core options");
+	ck(!p->mute_switch && !p->rumble && !p->stick_gains && !p->player2 && !p->link_wifi && !p->link_cable &&
+	   !p->usb_shared_port && p->wifi == DEV_WIFI_ADAPTER && p->boost_vol_cells == 0,
+	   "p281: no mute switch, motor, stick gains, Player 2, Link Cable, shared USB port or boost cells; "
+	   "Wi-Fi on an adapter");
+	ck(!p->screen_colors && p->side_lights == 0, "p281: no Screen Colors and no side lights");
+	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_DOTS,
+	   "p281: MENU is the pad's middle key, its word in a round key");
+	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN) && !dev_button_of(p, IN_VOLUP) &&
+	   !dev_button_of(p, IN_VOLDN), "p281: no volume or brightness keys at all");
+	ck(label_is(p, IN_ACCEPT, "A") && label_is(p, IN_UP, "UP") && label_is(p, IN_L2, "L2") &&
+	   label_is(p, IN_SELECT, "SELECT") && label_is(p, IN_START, "START"),
+	   "p281: A, UP, L2, SELECT and START as a pad prints them");
+	ck(!strcmp(p->short_name, "P281") && !strcmp(p->kernel.by, "kernel.org") && !strcmp(p->kernel.of, "P281"),
+	   "p281: P281 to another device, mainline's kernel");
+}
+
 static void desktop(void)
 {
 	const device_profile *p = &device_profile_desktop, *b = &device_profile_brick;
@@ -314,6 +354,8 @@ static void tutorial(void)
 	ck(!dev_tutorial_model(dk, &dk->chords), "desktop: none beside F1 and F2");
 	ck(dev_tutorial_model(&device_profile_smartpro, &device_profile_smartpro.chords) == &td_model_smartpro,
 	   "smartpro: the tutorial draws its own model, though its chords are the Pixel 2's");
+	ck(!dev_tutorial_model(&device_profile_p281, &device_profile_p281.chords),
+	   "p281: none, a box has no handheld to draw");
 	ck(dev_tutorial_model(dk, &fn) == &td_model_pixel2, "desktop: the Pixel 2's with --fn-volume");
 }
 
@@ -336,6 +378,9 @@ static void places(void)
 	f = TD_FACE_TOP; x = z = 7.0f;
 	ck(!dev_button_place(px, IN_BRIGHTUP, &f, &x, &z) && f == TD_FACE_TOP && x == 7.0f && z == 7.0f,
 	   "pixel2: no brightness key, and nothing set");
+	f = TD_FACE_TOP; x = z = 7.0f;
+	ck(!dev_button_place(&device_profile_p281, IN_ACCEPT, &f, &x, &z) && f == TD_FACE_TOP && x == 7.0f &&
+	   z == 7.0f, "p281: no model, so no place for its A");
 	ck(!dev_button_place(px, IN_NONE, &f, &x, &z) && !dev_button_place(px, IN_COUNT, &f, &x, &z),
 	   "no place for no button");
 	ck(dev_button_place(br, IN_ACCEPT, &f, &x, &z) && f == TD_FACE_FRONT && x == 27.3f && z == -17.15f,
@@ -439,16 +484,19 @@ static void zone(const char *root, int i, const char *type, const char *temp)
 static void thermal(void)
 {
 	static const char *const battery[] = { "battery", NULL };
-	static const char *const unknown[] = { "tsadc", "cpu-thermal", NULL };
+	static const char *const unknown[] = { "tsadc", "npu-thermal", NULL };
 	static const char *const none[] = { NULL };
 	const char *const *px = device_profile_pixel2.thermal_zones;
 	const char *const *br = device_profile_brick.thermal_zones;
+	const char *const *pz = device_profile_p281.thermal_zones;
 	char root[] = "/tmp/zyperos-thermal-XXXXXX", other[] = "/tmp/zyperos-thermal-XXXXXX";
 
 	ck(zones_are(px, "soc-thermal", "gpu-thermal"),
 	   "pixel2: its chip's zones, px30.dtsi's soc-thermal and gpu-thermal");
 	ck(zones_are(br, "cpu_thermal_zone", "gpu_thermal_zone"),
 	   "brick: its chip's zones, its device tree's cpu_thermal_zone and gpu_thermal_zone");
+	ck(pz && pz[0] && !strcmp(pz[0], "cpu-thermal") && !pz[1],
+	   "p281: its chip's one zone, meson-gx.dtsi's cpu-thermal");
 	ck(!device_profile_desktop.thermal_zones, "desktop: no zones, the computer's chip is not watched");
 	if (!mkdtemp(root) || !mkdtemp(other)) { ck(0, "two scratch folders"); return; }
 
@@ -460,8 +508,10 @@ static void thermal(void)
 	zone(root, 4, "cpu_thermal_zone\n", "48000\n");
 	zone(root, 5, "gpu_thermal_zone\n", "51999\n");
 	zone(root, 6, "ddr_thermal_zone\n", "90000\n");
+	zone(root, 7, "cpu-thermal\n", "58000\n");
 	ck(thermal_max_c(px, root) == 72, "pixel2: the hotter of its two zones, in whole degrees");
 	ck(thermal_max_c(br, root) == 51, "brick: the hotter of its two, past a gap in the numbers, not the DDR's");
+	ck(thermal_max_c(pz, root) == 58, "p281: its cpu-thermal, past a gap in the numbers and the other types");
 	ck(thermal_max_c(battery, root) == 99, "a zone by its type alone");
 	ck(thermal_max_c(unknown, root) == -1, "types no zone has: -1");
 	ck(thermal_max_c(none, root) == -1 && thermal_max_c(NULL, root) == -1, "no types: -1");
@@ -564,6 +614,9 @@ static void sdl_pads(void)
 	   !strncmp(r3->guid + 8, "0100000088110000880100", 22),
 	   "r36s: r36s_Gamepad on the host bus, its tree's vendor 1, product 0x1188 and version 0x188, "
 	   "its A cap b1 and its d-pad from b13");
+	ck(!device_profile_p281.sdl_pad.name && !device_profile_p281.sdl_pad.guid &&
+	   !device_profile_p281.sdl_pad.crc && !device_profile_p281.sdl_pad.dpad,
+	   "p281: no pad of its own, a USB pad is the player's");
 }
 
 static void builds(void)
@@ -593,6 +646,7 @@ static void builds(void)
 		const struct { const device_profile *p; const dev_build *b; } dev[] = {
 			{ &device_profile_pixel2, &device_build_pixel2 }, { &device_profile_brick, &device_build_brick },
 			{ &device_profile_smartpro, &device_build_smartpro }, { &device_profile_r36s, &device_build_r36s },
+			{ &device_profile_p281, &device_build_p281 },
 		};
 		int i, same = 0;
 
@@ -620,7 +674,8 @@ static void builds(void)
 	 * .userdata folder by it (ZYPEROS_DEVICE_ID) for a platform layer two
 	 * devices share */
 	ck(!strcmp(device_profile_pixel2.userdata, px->id) && !strcmp(device_profile_brick.userdata, br->id) &&
-	   !strcmp(device_profile_smartpro.userdata, sp->id) && !strcmp(device_profile_r36s.userdata, "r36s"),
+	   !strcmp(device_profile_smartpro.userdata, sp->id) && !strcmp(device_profile_r36s.userdata, "r36s") &&
+	   !strcmp(device_profile_p281.userdata, "p281"),
 	   "each device's .userdata folder is its id");
 	{
 		const dev_build *r = &device_build_r36s;
@@ -635,6 +690,23 @@ static void builds(void)
 		   "r36s: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
 		   "shader library");
 	}
+	/* The P281: the Amlogic S905W, its own platform layer and Diatom port,
+	 * the Pixel 2's card layout, Home and System Update alone until a box
+	 * is tried */
+	{
+		const dev_build *p = &device_build_p281;
+
+		ck(!strcmp(p->id, device_profile_p281.id), "p281: the build is its profile's device");
+		ck(!strcmp(p->arch, "aarch64") && !strcmp(p->mcpu, "cortex-a53") && !strcmp(p->cpu, "cortex-a53") &&
+		   !strcmp(p->backend, "p281") && !strcmp(p->diatom_port, "p281"),
+		   "p281: aarch64, the A53 baseline, its own platform layer and Diatom port");
+		ck(!strcmp(p->table, px->table) && p->part_boot == px->part_boot &&
+		   p->part_root_a == px->part_root_a && p->part_root_b == px->part_root_b &&
+		   p->part_games == px->part_games,
+		   "p281: the Pixel 2's card, MBR, boot 1, roots 2 and 4, games 3");
+		ck(p->helpers == (DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE),
+		   "p281: Home and System Update, no ports, Player 2 or PICO-8 until a box is tried");
+	}
 	/* The Shader list's pictures each payload carries: the panel's
 	 * landscape size, which the launcher reads them by (the Pixel 2 and
 	 * the Smart Pro turned, the R36S as it scans); the 1024x768 ones where
@@ -642,7 +714,7 @@ static void builds(void)
 	{
 		const struct { const device_profile *p; const dev_build *b; } dev[] = {
 			{ &device_profile_pixel2, &device_build_pixel2 }, { &device_profile_r36s, &device_build_r36s },
-			{ &device_profile_smartpro, &device_build_smartpro },
+			{ &device_profile_smartpro, &device_build_smartpro }, { &device_profile_p281, &device_build_p281 },
 		};
 		int i;
 
@@ -765,6 +837,8 @@ static void choosing(void)
 	   "--device brick takes the Brick's");
 	ck(plat_profile_select("smartpro") && plat_profile() == &device_profile_smartpro,
 	   "--device smartpro takes the Smart Pro's");
+	ck(plat_profile_select("p281") && plat_profile() == &device_profile_p281,
+	   "--device p281 takes the P281's");
 	ck(plat_profile_select("desktop") && plat_profile() == &device_profile_desktop, "and back");
 	ck(!dev_button_of(plat_profile(), IN_NONE), "no button for IN_NONE");
 	ck(!plat_system_has("teleporter") && !plat_system_has(NULL),
@@ -823,6 +897,9 @@ static void canvas(void)
 	ck(canvas_w == 1024, "canvas: the host's desktop is 1024");
 	canvas_init(&device_profile_smartpro);
 	ck(canvas_w == 1368 && canvas_wide() && canvas_col_x() == 172, "canvas: the Smart Pro's is 1368, its 4:3 column at 172");
+	canvas_init(&device_profile_p281);
+	ck(canvas_w == 1368 && canvas_wide() && canvas_col_x() == 172,
+	   "canvas: the P281's TV is 1368 too, its 4:3 column at 172");
 	canvas_init(NULL);
 	ck(canvas_w == 1024, "canvas: no profile is 4:3");
 }
@@ -844,6 +921,7 @@ int main(void)
 	brick();
 	smartpro();
 	r36s();
+	p281();
 	desktop();
 	answers();
 	tutorial();
