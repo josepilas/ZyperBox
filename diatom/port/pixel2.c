@@ -1648,10 +1648,19 @@ bool diatom_port_level_plugged(void)
 
 int diatom_port_level_boost_cells(void) { return RK_BOOST_VOL_CELLS; }
 
-/* On-Screen Stats' host side (port/hud_host.h), on the Pixel 2's sensors */
+/* On-Screen Stats' host side (port/hud_host.h), on the Pixel 2's sensors.
+ * A port that includes this file sets its own before the include, as it does
+ * RK_PORT and the rest (port/p281.c: the box's one cpu-thermal zone and no
+ * battery); these are the Pixel 2's defaults. */
+#ifndef HUD_ZONE_A
 #define HUD_ZONE_A       "soc-thermal"
+#endif
+#ifndef HUD_ZONE_B
 #define HUD_ZONE_B       "gpu-thermal"
+#endif
+#ifndef HUD_BATTERY_FILE
 #define HUD_BATTERY_FILE "/sys/class/power_supply/battery/capacity"
+#endif
 #include "hud_host.h"
 
 void diatom_port_low_battery(bool on, bool blink)
