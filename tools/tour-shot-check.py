@@ -448,8 +448,25 @@ def accent_runs(img, box, gap=12):
 
 # Leave a Game's glyphs, MENU (FN on the R36S), a comma and X: the check in
 # small on each one's top-left corner as its press counts, in the band over
-# the glyphs' tops, right of the handheld's column
+# the glyphs' tops, right of the handheld's column. The band is the Pixel 2's,
+# which draws a handheld, moved with the lesson block: src/tourdraw.c's lx
+# is TOURDEV_SHIFT + 2 * TOUR_MID where a model is drawn and TOUR_MID alone
+# where there is none (the P281: a box has no handheld), so a wide canvas is
+# not always a moved block.
 QUIT_CHECKS = (300, 383, 1000, 413)
+PIXEL2_LX = 104
+
+
+def block_lx(img):
+    """How far right the lesson block stands: the progress row's middle less
+    512, i.e. src/tourdraw.c's lx. The progress row is drawn at the block's
+    own g_ox with the stage and the glyphs (progress()), on the ground, so it
+    is where the glyphs are whatever else the device draws."""
+    bpp, rows = img
+    w = len(rows[0]) // bpp
+    ground = zc.px(img, 0, 0)   # the row is the only thing over the ground there
+    xs = [x for y in range(32, 32 + 8) for x in range(w) if zc.px(img, x, y) != ground]
+    return (min(xs) + max(xs) + 1) // 2 - 512 if xs else None
 
 
 def quit_checks():
@@ -466,10 +483,13 @@ def quit_checks():
                         "--tour", "quit", "4000", "300")
             if None in (wait, menu, done):
                 continue
-            # the stage keeps to the canvas's right: on a wide one (the
-            # Smart Pro's 1368, src/canvas.h) it is that much further right
-            bpp, rows = done
-            dx = len(rows[0]) // bpp - 1024
+            # the block's own x, from its progress row: the checks, the glyphs
+            # and the reward ride on the same g_ox
+            lx = block_lx(wait)
+            ck(lx is not None, "%s %s: the progress row says where the lesson block stands" % (dev, th))
+            if lx is None:
+                continue
+            dx = lx - PIXEL2_LX
             box = (QUIT_CHECKS[0] + dx, QUIT_CHECKS[1], QUIT_CHECKS[2] + dx, QUIT_CHECKS[3])
             w, m, d = (accent_runs(i, box) for i in (wait, menu, done))
             ck(not w, "%s %s: no glyph's check while Leave a Game waits (%s)" % (dev, th, w))
