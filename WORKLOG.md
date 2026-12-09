@@ -38,8 +38,8 @@ everywhere, and already used as retro consoles.
 | --- | --- | --- | --- |
 | 1 | Repository inspection: ZyperOS's structure, build (plastron, flavors, Buildroot), platform model (the `plat_*` hooks, the profile), the porting path | done | the summary below |
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
-| 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done; the first build is running in the WSL Docker, validation waits on a unit and on that build | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
-| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; verification open: `check-platform-hooks` has not run | this branch, the section below |
+| 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
+| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
 | 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | waiting on the cards; the card build itself now exists (`make p281`) | `make -C plastron p281` |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | not started | `docs/devices/p281.md`, "What is left" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
@@ -98,13 +98,14 @@ in `p281-boot.txt` on the boot partition, the R36S's tester-file way.
 The card layout is U-Boot at the second sector (offset 512, as an
 eMMC takes it), MBR with A/B system slots, a FAT boot partition.
 
-Proven at this phase's end: `check-plastron-flavors` (6 flavors now)
-and `check-devicegen` pass; the dts patch applies to the Makefile it
+Proven at this phase's end: `check-plastron-flavors` (7 flavors now,
+p281's own among them - session 5's "6" was the count before it) and
+`check-devicegen` pass; the dts patch applies to the Makefile it
 names. The flavor names its device (`DEVICE=p281`, `NAME=P281 TV
 box`, `SOC=gxl`), held to the defconfig's `BR2_PLASTRON_DEVICE` by
 `check-plastron-flavors`.
 
-## Phase 3 - the bootloader recipe (recipe done; the first build is running)
+## Phase 3 - the bootloader recipe (recipe done, built clean)
 
 Mainline U-Boot v2025.10 (pinned, the same tarball the Pixel 2's
 bootloader builds) with `p212_defconfig` - the S905X reference
@@ -141,11 +142,19 @@ the Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
 
 State at this writing: the recipe was written before there was a
 Docker host to run it on, so the bootloader was *not* built then.
-Docker is now installed in the WSL on the machine the sessions run
-on, and the first build is running. Validation - the serial log of a
-box starting the FIP - still waits on a unit.
+Docker went into the WSL and session 5 left a first build running;
+session 6 then ran the recipe end-to-end in a second environment (a
+Debian Linux sandbox carrying Debian's own gcc-14 aarch64 cross
+toolchain), the two scripts unmodified with only their container
+paths mapped: U-Boot v2025.10 built clean - the pinned tarball's
+SHA256 verified, zero warnings - and the FIP pack wrapped it with the
+pinned amlogic-boot-fip (SHA256 verified, P212 fileset) into
+`u-boot-p281.bin` (983040 bytes, the signed BL2 with the @AML magic)
+and the USB burning pair, nothing FIP-bearing touching the tree. The
+recipe is proven; a box's serial log is what proves the bootloader
+itself, and that is Phase 5.
 
-## Phase 4 - the device (in the tree; verification open)
+## Phase 4 - the device (in the tree; every host check green)
 
 The P281 is the fifth device in `config/handhelds` (pixel2, brick,
 smartpro, r36s, **p281**), with its profile, platform layer, build,
@@ -388,20 +397,22 @@ and its patch, U-Boot v2025.10, Mesa's Lima, and amlogic-boot-fip
 (confidential, not redistributable, fetched at build time, never
 carried in the repository or the tracked tree).
 
-**What is still open in Phase 4.** `check-platform-hooks` has not
-run: no SDL2 headers to link it on the machine the sessions run on,
-so it is CI's job on the pull request - the phase map's second
-green box is the one unclaimed thing. Everything else the phase map
-asked for is in the tree. And nothing in this phase has run on a
-box; the first test card is what proves the device, which is Phase 5.
+**What is still open in Phase 4.** Nothing on the host:
+`check-platform-hooks`, the one box the phase map left unclaimed, ran
+green in session 6 (a second environment had the SDL2 headers the
+home machine lacked): 190 hooks marked, the four platform files -
+p281's among them - defining every required one, the required stubs
+and the defaults linking whole. Every check the phase map names is
+green and the phase is closed on the host. What it never had is a
+box: the first test card is what proves the device, which is Phase 5.
 
 ## Phase 5 - the first test cards (next)
 
-Build the card, boot a box, bring the log back. The build now
-exists: `make p281-bootloader` (the first build is running in the
-WSL Docker; wait for it, then keep the built `u-boot-p281.bin` in
-the build volume), then `make p281` into `out/p281-sdcard.img`, and
-write the image to a card. A box with the stock loader still on its
+Build the card, boot a box, bring the log back. The bootloader recipe
+is proven end-to-end (session 6); on the Docker host, `make
+p281-bootloader` keeps the built `u-boot-p281.bin` in the build
+volume, then `make p281` into `out/p281-sdcard.img`, and the image
+goes to a card. A box with the stock loader still on its
 eMMC boots it through the stock loader's `boot.scr`; a box whose
 eMMC was wiped takes the FIP at the card's second sector. The serial
 console is the eye: the P281's four pads, the P282's none
@@ -497,23 +508,52 @@ really reads.
 
 What passes, what is still open, and where each is claimed. Nothing
 here has run on a box; the host checks are the project's own gate,
-and a check's green is only what the check can see.
+and a check's green is only what the check can see. Session 6 re-ran
+every check in this table green in a second environment (a Debian
+sandbox with the dev headers the home machine lacked).
 
 | Check | State | Claimed by |
 | --- | --- | --- |
 | `check-devicegen` | passes; whole with p281's card folder and config files | part 12 |
 | `check-devices` | passes, 1509 checks, and devices-lint | part 17 |
 | `check-device-compile` | passes; the Diatom port compiles beside r36s.c; the p281 line runs warning-free | part 18, the HUD fix |
-| `check-plastron-flavors` | passes; 6 flavors, the p281 flavor held to its defconfig | session 5, part 4 |
+| `check-plastron-flavors` | passes; 7 flavors (p281's own among them), the p281 flavor held to its defconfig | session 5, part 4; re-run session 6 |
 | `check-bootslow` | passes | part 15 |
 | `check-desk` | passes: p281's panel, press, tap, control socket, zoom, unknown button and quit | part 16 |
 | `check-tour`, `check-inmodel`, `check-tour-chords` | pass with every handheld, p281 included | part 14 |
 | `check-tour-shots` | passes every handheld in both themes | part 19 |
-| `check-platform-hooks` | **not run** - no SDL2 headers to link it on the machine the sessions run on; CI's job on the pull request | session 5, still open |
-| the bootloader build | **first build running** in the WSL Docker; not yet complete at this writing | the follow-up commits |
+| `check-platform-hooks` | passes: 190 hooks marked (27 required, 55 optional with a default, 108 shared); the four platform files (brick, p281, pixel2, r36s) define every required one; the required stubs and the defaults link whole | session 6 |
+| the bootloader build | recipe proven end-to-end (session 6, a second environment): U-Boot v2025.10 built clean, the pinned SHAs verified, the FIP pack wrapped it; the artifacts stay out of the tree (the FIP's license) | session 6 |
 | everything on a real box | **not run** | - |
 
 ## Session log
+
+- **2026-12-10** (session 6): Phase 4's one unclaimed box claimed, and
+  the bootloader recipe proven, both in a second environment (a Debian
+  Linux sandbox with the SDL2/EGL/GLES/GBM/DRM/ALSA dev headers and
+  Debian's gcc-14 aarch64 cross toolchain - none of it touching the
+  tree). `check-platform-hooks` ran green, the run session 5 could not
+  make: 190 hooks marked (27 required, 55 optional with a default, 108
+  shared), the four platform files (brick, p281, pixel2, r36s) define
+  every required one, and the required stubs with
+  `platform_default.c` link whole. Every other p281 check re-ran green
+  in the same place: `check-devicegen`, `check-devices` (1509),
+  `check-device-compile` (the p281 line warning-free),
+  `check-plastron-flavors` (7 flavors - session 5's "6" was the count
+  before p281's own), `check-bootslow`, `check-desk`, `check-tour`,
+  `check-inmodel` (13216 checks on 6 profiles), `check-tour-chords`,
+  `check-tour-shots`; and the P282 dts patch re-proven against the
+  v7.1.2 Makefile it names. The bootloader recipe ran end-to-end, the
+  two scripts unmodified with only their container paths mapped:
+  U-Boot v2025.10 (the pinned SHA256 verified) built clean, zero
+  warnings, and the FIP pack wrapped it with the pinned
+  amlogic-boot-fip c592f26d (SHA256 verified, P212 fileset) into
+  `u-boot-p281.bin` (983040 bytes, the signed BL2, the @AML magic at
+  offset 16) and the USB burning pair (49152 and 933888 bytes).
+  Nothing FIP-bearing touched the tree (LICENSING.md). No code
+  changed: the checks ran against the branch as it stands, and this
+  file is the session's only commit. What remains is the box itself -
+  Phase 5.
 
 - **2026-12-09** (session 5): Phases 2 and 3 done as described above, on
   the branch `zyperbox/p281-foundation`: the board files, the two
@@ -578,25 +618,23 @@ and a check's green is only what the check can see.
 
 ## What is next, in order
 
-1. Watch the first bootloader build in the WSL Docker; when it
-   completes, keep `u-boot-p281.bin` in the build volume and record
-   the result here (built clean, or what failed).
-2. `make p281` into `out/p281-sdcard.img` and write the first test
-   card.
-3. Run `check-platform-hooks` (CI, or a machine with SDL2 headers)
-   and record it green - the one unclaimed box in Phase 4.
-4. Boot the card on a P281 box; bring the serial log and the
+1. On the Docker host (the WSL): `make p281-bootloader` (the recipe is
+   proven, session 6) and `make p281` into `out/p281-sdcard.img`;
+   write the first test card.
+2. Boot the card on a P281 box; bring the serial log and the
    `device_log` back; fill the hardware tables in
    `docs/devices/p281.md`; strike the first three open questions.
-5. The same on a P282 box; land the NAND node and the Wi-Fi facts.
-6. Phase 6's driver decision, Phase 7's board pick, and only then
+3. The same on a P282 box; land the NAND node and the Wi-Fi facts.
+4. Phase 6's driver decision, Phase 7's board pick, and only then
    Phase 8's release gates.
 
 ## The commits
 
-Every commit on the branch `zyperbox/p281-foundation`, all
-2026-12-09, all by josepilas, in the order they landed. The branch
-head at this writing is `341ae6d0`.
+Every commit on the branch `zyperbox/p281-foundation`, 2026-12-09 and
+2026-12-10, all by josepilas, in the order they landed. The table ends
+at `34480d9`, the session-5 rewrite of this file; the commits that
+followed changed only this file too, and a commit cannot list its own
+SHA.
 
 | Short | Title |
 | --- | --- |
@@ -629,3 +667,4 @@ head at this writing is `341ae6d0`.
 | `c65ddb68` | P281: the new files state their license with SPDX |
 | `50b61549` | p281.md: the build keeps the FIP, the checks and the release gates are current |
 | `341ae6d0` | plastron's notices: the P281 and Amlogic's FIP |
+| `34480d9` | ZyperBox: the worklog, rewritten to match the branch |
