@@ -77,6 +77,8 @@ const device_profile device_profile_pixel2 = {
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_ADAPTER,
+	/* Its battery, as every handheld's */
+	.battery = true,
 	.thermal_zones = pixel2_zones,
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,

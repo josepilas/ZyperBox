@@ -79,6 +79,7 @@ const device_profile device_profile_brick = {
 	/* Its LEDs as the Pixel 2's four lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_BUILTIN,
+	.battery = true,
 	.thermal_zones = brick_zones,
 	/* 3.40 V, a careful guess, nothing measured: no cutoff is set or named
 	 * for its battery (its kernel's axp2202_charger.c sets no power-off

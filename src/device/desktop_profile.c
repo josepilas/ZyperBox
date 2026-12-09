@@ -78,6 +78,11 @@ const device_profile device_profile_desktop = {
 	.usb_shared_port = false,
 	.screen_colors = false,
 	.wifi = DEV_WIFI_BUILTIN,
+	/* The host's stand-in keeps a battery (a test file's level alone,
+	 * plat_battery; 100% charging with no file), so the host's screens
+	 * stay as they always were. A computer on mains is not why: shots
+	 * taken before the field are the same after it */
+	.battery = true,
 	/* None: the computer's chip is not the launcher's to warn of, and the
 	 * host's plat_chip_temp reads only the test file */
 	.thermal_zones = NULL,
