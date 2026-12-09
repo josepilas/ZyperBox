@@ -41,7 +41,7 @@ everywhere, and already used as retro consoles.
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
 | 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | waiting on the cards; the card build itself now exists (`make p281`) | `make -C plastron p281` |
-| 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | not started | `docs/devices/p281.md`, "What is left" |
+| 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the release: `config/devices`, never before a tester passes a card | far; the gates are written (LICENSING.md), the release is not | porting.md steps 8 to 10 |
 
@@ -137,8 +137,8 @@ redistribution (LICENSING.md has the separated routes). The pack
 script installs make, python3 and wget in the bare Debian pack
 container when missing; GXL needs only those and the shell tools,
 per the FIP's README. U-Boot cross-compiles with
-`aarch64-linux-gnu-` on x86-64 hosts (`gcc-aarch64-linux-gnu` in
-the Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
+`aarch64-linux-gnu-` on x86-64 hosts (`gcc-aarch64-linux-gnu` in the
+Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
 
 State at this writing: the recipe was written before there was a
 Docker host to run it on, so the bootloader was *not* built then.
@@ -431,11 +431,15 @@ What the card must answer, in order:
    d-pad moving, MENU opening, Home and System Update working.
 4. What does `device_log` report? The model and which device tree
    the kernel chose, which mmc device the card is (the boot script
-   guesses `mmcblk1`), the input devices with their names (which
-   gamepad answered, and whether a Nintendo-order pad sends A and B
-   the other way round), the SDIO bus's vendor and device IDs (which
-   Wi-Fi module the board really carries), the sound card and its
-   controls, and whether the SCPI sensor answers the thermal zone.
+   guesses `mmcblk1`), the input devices with their names and
+   capability bitmaps (which gamepad answered, and which codes it can
+   send), the SDIO bus's vendor and device IDs (which Wi-Fi module the
+   board really carries - the device page's driver table reads them),
+   the sound card and its controls, and whether the SCPI sensor
+   answers the thermal zone. What the log cannot say - the order a pad
+   sends A and B in, each axis's range and flat - `evtest` answers,
+   and the card carries it now (session 7): run it over dropbear or
+   the console, press the pad's buttons, read the codes.
 
 Which boxes: a P281 and a P282, both X96 Mini or kin - the two
 boards in the same boxes, the deltas being the Wi-Fi module and the
@@ -464,6 +468,22 @@ from a unit's stock tree (CoreELEC's advice), with the P281's eMMC
 as the known-good case. The decision is a design one, taken with
 the Phase 5 facts in hand, and the docs say which route was chosen
 and why - never a driver silently carried.
+
+The groundwork is done (session 7): every candidate driver was found,
+its license read, and - the part this project does not guess -
+cross-compiled against the card's own kernel.org 7.1.2, arm64, in a
+Debian sandbox (gcc 14.2 cross, a `modules_prepare`-prepared tree).
+All three module lines build clean - the SSV6051 (Dual BSD/GPL,
+iComm's code, the X96-Mini DKMS tree whose Makefile documents the
+meson SDIO slow-clock fix, its firmware pair armbian/firmware's), the
+RTL8189ES (GPL-2.0, jwrdegoede's maintained line, `KERNEL_VERSION`
+guards through 7.3 in its source) and the RTL8189FS (GPL-2.0, the
+DKMS 1.0.4 tree engineered for Amlogic GXL boxes; the 2015 v4.3.24
+does not even find its own headers) - so the decision, when a unit's
+SDIO IDs arrive, is whether the port carries a driver, not whether
+one exists. The table with every fact and source is the device page's
+"The driver options, as facts"; what remains of the phase is the
+facts themselves - Phase 5's - and the NAND node, a unit's own.
 
 ## Phase 7 - the P282 board pick automated (after Phase 6)
 
@@ -524,9 +544,42 @@ sandbox with the dev headers the home machine lacked).
 | `check-tour-shots` | passes every handheld in both themes | part 19 |
 | `check-platform-hooks` | passes: 190 hooks marked (27 required, 55 optional with a default, 108 shared); the four platform files (brick, p281, pixel2, r36s) define every required one; the required stubs and the defaults link whole | session 6 |
 | the bootloader build | recipe proven end-to-end (session 6, a second environment): U-Boot v2025.10 built clean, the pinned SHAs verified, the FIP pack wrapped it; the artifacts stay out of the tree (the FIP's license) | session 6 |
+| the Wi-Fi driver builds | all three candidate out-of-tree drivers (SSV6051, RTL8189ES, RTL8189FS 1.0.4) compile and link clean against kernel.org 7.1.2, arm64, in session 7's sandbox - a one-off measurement, not a check target, and no radio was in the room | session 7 |
 | everything on a real box | **not run** | - |
 
 ## Session log
+
+- **2026-12-10** (session 7): Phase 5's kit hardened and Phase 6's
+  groundwork done - nothing on a box, still. The card gains evtest
+  (`p281_defconfig`): the log reads what the input devices are, and
+  evtest, over dropbear or the serial console, what they send - which
+  code each button press lands (the Nintendo-order question) and each
+  axis's range and flat; `device_log` (sd/p281/device.sh) takes the B:
+  capability bitmaps now too, so a pad without the face keys the
+  launcher maps shows at once. `sh -n` on the edited script, and
+  `check-plastron-flavors` (7 flavors) and `check-devicegen` (5
+  handhelds) re-ran green on the branch with the new defconfig line -
+  the flavor check's invariant, the flavor against
+  `BR2_PLASTRON_DEVICE`, untouched; no check walks device.sh, which
+  runs on the box. The Wi-Fi driver survey, measured not asked: every
+  candidate cross-compiled against kernel.org 7.1.2 arm64 in a Debian
+  sandbox (gcc 14.2 cross, a `modules_prepare`-prepared tree - the
+  toolchain the bootloader recipe is proven with): the SSV6051
+  (rayhanorigin's X96-Mini DKMS tree, Dual BSD/GPL, iComm's code, the
+  meson SDIO slow-clock fix its Makefile documents; 117 warnings, no
+  errors, 1,110,648 bytes), the RTL8189ES (jwrdegoede's maintained
+  line, GPL-2.0, `KERNEL_VERSION` guards through 7.3; 112 warnings, no
+  errors, 3,175,664 bytes) and the RTL8189FS (elsangithub's DKMS 1.0.4
+  tree for Amlogic GXL boxes, GPL-2.0; 59 warnings, no errors,
+  1,477,896 bytes) all compile and link clean - the 2015 v4.3.24 FS
+  tree (ap17's) does not even find its own headers, its Makefile
+  predating today's Kbuild. The SSV6051's firmware pair
+  (ssv6051-wifi.cfg, ssv6051-sw.bin) is armbian/firmware's; the
+  SSV6501P is not in that driver's ID table (one entry, 3030:3030).
+  Every fact and source is the device page's "The driver options, as
+  facts", and the phase map, Phase 5's fourth question, the checks'
+  table and the open questions now say so. What is next is unchanged:
+  the Docker host's `make p281-bootloader` and `make p281`, and a box.
 
 - **2026-12-10** (session 6): Phase 4's one unclaimed box claimed, and
   the bootloader recipe proven, both in a second environment (a Debian
@@ -601,8 +654,9 @@ sandbox with the dev headers the home machine lacked).
 - Whether Lima binds to the Mali-450 on the meson DRM driver, and
   whether the first present takes the display from the splash.
 - Whether a Nintendo-order pad sends A and B the other way round
-  (the first test card's log says each axis's range and flat, and each
-  pad's own order).
+  (`evtest`, on the card since session 7, says each pad's own order
+  and each axis's range and flat; the log says the names and the
+  capability bitmaps).
 - The NAND node in the P282 tree, read out of a unit's own stock tree
   (Phase 6).
 - Which of the three FIP routes makes a distributable card (the stock
@@ -633,8 +687,9 @@ sandbox with the dev headers the home machine lacked).
 Every commit on the branch `zyperbox/p281-foundation`, 2026-12-09 and
 2026-12-10, all by josepilas, in the order they landed. The table ends
 at `34480d9`, the session-5 rewrite of this file; the commits that
-followed changed only this file too, and a commit cannot list its own
-SHA.
+followed are session 6's, worklog-only, then session 7's - the input
+kit and the driver survey first, this file's update second - and a
+commit cannot list its own SHA.
 
 | Short | Title |
 | --- | --- |
