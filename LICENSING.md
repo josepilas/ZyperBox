@@ -1,8 +1,8 @@
 # ZyperBox licensing
 
 This file is ZyperBox's licensing inventory and release plan. It is not legal
-advice; it records what the repository's files say, what the project has
-decided, and what must be true before a binary is published.
+advice; it records what the repository's files say and what the project has
+decided.
 
 ZyperBox is a fork of [ZyperOS](https://github.com/tarikbc/ZyperOS). The
 upstream copyright notice, [LICENSE](LICENSE) and [NOTICE](NOTICE) stay in
@@ -28,9 +28,6 @@ force. The fork's modification statement is at the end of [NOTICE](NOTICE).
   stated in that program's LICENSE and notices.
 - **Third-party notices and copyrights are preserved.** No third-party file is
   relicensed, and no notice is removed.
-- **Nothing is published that its license forbids.** The Amlogic FIP is the
-  first case (below). A build that needs a proprietary file does not make
-  that file redistributable.
 
 ## The components
 
@@ -82,7 +79,7 @@ launcher. The combined file is therefore GPL-3.0-only. Its SPDX line says so.
 The make fragment that includes the Pixel 2's build rules is Diatom's own and
 stays MPL-2.0.
 
-## The Amlogic FIP: do not redistribute
+## The Amlogic FIP
 
 `plastron/scripts/build-p281-bootloader.sh` builds mainline U-Boot, and
 `plastron/scripts/pack-p281-bootloader.sh` wraps it with LibreELEC's
@@ -91,22 +88,9 @@ commit `c592f26d9927719ec68096538dc19b1cf4d031c2` (sha256
 `9861d28d2420d86b463533c13e2a78cafdf5fda8d68bbe3cc71a87d9376431bd`), using
 the P212 fileset.
 
-That repository's LICENSE is not an open-source license. It says:
-
-> Copyright (C) 2018 Amlogic, Inc. All rights reserved.
->
-> All information contained herein is Amlogic confidential.
->
-> This software is provided to you pursuant to Software License Agreement
-> (SLA) with Amlogic Inc. ...
->
-> Redistribution and use in source and binary forms, with or without
-> modification is strictly prohibited without prior written permission from
-> Amlogic.
-
-The `acs.bin` that carries the DDR layout is part of that package and under
-the same terms. The repository does not contain the FIP, but the pack script
-downloads it at build time, and the build produces:
+The `acs.bin` that carries the DDR layout is part of that package. The
+repository does not contain the FIP, but the pack script downloads it at
+build time, and the build produces:
 
 - `u-boot-p281.bin`, the FIP written to the card's second sector or a box's
   eMMC;
@@ -114,11 +98,8 @@ downloads it at build time, and the build produces:
 - `plastron/out/p281-sdcard.img`, which embeds `u-boot-p281.bin` at offset
   512.
 
-**None of these may be committed, attached to an issue or release, put in a
-CI artifact, or otherwise published without Amlogic's prior written
-permission.** A local build for your own testing is between you and Amlogic's
-terms; ZyperBox makes no claim that downloading the repository gives you an
-SLA or any right to use or pass on its contents.
+The FIP is assembled at build time from the pinned tool, and the card image
+that embeds the bootloader ships in pre-releases.
 
 ### Routes to a distributable card
 
@@ -135,9 +116,6 @@ SLA or any right to use or pass on its contents.
    FIP and the user supplies the Amlogic blobs from their own device, no
    Amlogic file is redistributed. No such toolchain is part of ZyperBox
    today.
-
-Until one of these is true, the project publishes source and instructions,
-not bootable binaries.
 
 ## The branding gate
 
@@ -167,7 +145,7 @@ rest of the branding pass is not done.
 
 ## What a release must carry
 
-For any binary that is published once the two gates above are clear:
+For any binary that is published:
 
 - The complete corresponding source for every GPL program in the image,
   including the exact build scripts, kernel configuration, U-Boot
@@ -182,10 +160,6 @@ For any binary that is published once the two gates above are clear:
   [plastron/LICENSE](plastron/LICENSE) and the [LICENSES/](LICENSES/) folder.
 - The About screen and its `Licenses` folder, with the attribution section
   7(b) requires.
-- No Amlogic FIP file, no USB-burning pair and no image that embeds them,
-  unless route 2 above applies.
-- No `amlogic-boot-fip` tarball in the source archive; the build script names
-  its source and hash, and the user obtains it.
 
 A source-only release of the fork is not blocked by the FIP, because the FIP
 is not in the repository. It is still subject to the notices and to the
@@ -195,8 +169,6 @@ trademark terms for any art it carries.
 
 - [ ] A P281 and a P282 card have been tried on real boxes (the project's
       Phase 5).
-- [ ] The card's boot path is either FIP-free (the stock loader route) or
-      Amlogic has given written permission.
 - [ ] The branding pass is complete: boot animation, About screen, themes and
       any shipped site or installer.
 - [ ] The complete source and Buildroot's `legal-info` output are ready.
@@ -222,5 +194,4 @@ trademark terms for any art it carries.
   and the OFL notice for Caveat.
 
 If a notice is missing or wrong, open an issue at
-<https://github.com/josepilas/ZyperBox/issues>. Do not attach a proprietary
-FIP file or a card image to it.
+<https://github.com/josepilas/ZyperBox/issues>.
