@@ -14,10 +14,12 @@ config BR2_PACKAGE_MESA3D_PX2
 	depends on BR2_HOST_GCC_AT_LEAST_7 # host-llvm
 	select BR2_HOST_CMAKE_AT_LEAST_3_20 # host-llvm
 	help
-	  Mesa with only what the Pixel 2 needs: the Panfrost driver for its
-	  Mali-G31, GBM and EGL for drawing straight to the display, and
-	  OpenGL ES, plus desktop OpenGL through EGL for PortMaster's ports
-	  (and the GL headers SDL2's OpenGL support is built against). Buildroot's own mesa3d ties Panfrost to building LLVM
+	  Mesa with only what the ZyperOS devices need: the Panfrost driver
+	  for the Pixel 2's Mali-G31 (default) and the Lima one for the
+	  Amlogic GXL's Mali-450 (the P281, below), GBM and EGL for drawing
+	  straight to the display, and OpenGL ES, plus desktop OpenGL through
+	  EGL for PortMaster's ports (and the GL headers SDL2's OpenGL
+	  support is built against). Buildroot's own mesa3d ties Panfrost to building LLVM
 	  and clang for the device, because Mesa 25.1 and later precompile
 	  some Panfrost GPU kernels at build time. They need LLVM only on
 	  the build machine: this package builds Mesa's three compilers for
@@ -25,6 +27,26 @@ config BR2_PACKAGE_MESA3D_PX2
 	  device's Mesa takes them from there, with no LLVM of its own.
 
 if BR2_PACKAGE_MESA3D_PX2
+
+config BR2_PACKAGE_MESA3D_PX2_PANFROST
+	bool "Panfrost, for the Mali-G31 and the Bifrost GPUs"
+	default y
+	help
+	  The Midgard and Bifrost GPUs' driver (the Pixel 2's and the R36S's
+	  Mali-G31). On with every config that never said: the ZyperOS
+	  handhelds' images. It is what brings the host compilers above
+	  (Panfrost's own GPU programs, precompiled at build time); a
+	  Lima-only build turns them off and builds no Panfrost at all.
+
+config BR2_PACKAGE_MESA3D_PX2_LIMA
+	bool "Lima, for the Mali-400 and Mali-450 (Amlogic GXL and GXBB)"
+	help
+	  The Utgard GPUs' driver (the S905W's Mali-450, the P281's). OpenGL
+	  ES 2.0 alone, as ZyperOS's menus and Diatom ask for it (the old
+	  screens' shader pass and the GPU's consoles), beside Panfrost or
+	  alone: Lima has none of Panfrost's build-time GPU programs, so a
+	  Lima-only build needs no compiler of Mesa's on the build machine
+	  and none of the device's.
 
 config BR2_PACKAGE_MESA3D_PX2_LLVMPIPE
 	bool "llvmpipe, for a display with no GPU"

@@ -23,5 +23,9 @@
 #
 # The kernel's line, for debugging (the serial console is ttyAML0 at
 # 115200, board/p281's UART pads; docs/devices/p281.md, "The serial
-# console"):
-#zy_args=rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 panic=0 loglevel=8
+# console"). The display's mode is fixed at 1280x720@60
+# (video=HDMI-A-1:...e): keep a video= line of your own in any zy_args you
+# write, or the DRM driver picks the TV's own preferred mode and the boot
+# animation gives way to its plain ground (the frames are 1280x720,
+# package/splash):
+#zy_args=rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 video=HDMI-A-1:1280x720@60e panic=0 loglevel=8

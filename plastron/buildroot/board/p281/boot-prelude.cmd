@@ -23,8 +23,14 @@ setenv zy_dtb meson-gxl-s905w-p281.dtb
 # The serial console (the AO UART, ttyAML0 at 115200) is the first cards'
 # way in: docs/devices/p281.md, "The serial console". console=tty0 beside
 # it, so the HDMI display shows the kernel's words too. panic=10, so a
-# start that stops anywhere restarts the card.
-setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 panic=10 loglevel=7"
+# start that stops anywhere restarts the card. The display's mode is fixed
+# to 1280x720@60 and forced on ('e', with no display plugged), so the
+# launcher's canvas, the boot animation's frames and the Shader list's
+# pictures are the same on every TV: the connector is the dw-hdmi bridge's
+# HDMI-A-1 (drivers/gpu/drm/meson/meson_dw_hdmi.c), the driver runs 480i to
+# 1080p60. A TV of another shape is told nothing: the launcher draws on as
+# the mode it is given (src/device/p281.c says so in its log).
+setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 video=HDMI-A-1:1280x720@60e panic=10 loglevel=7"
 # The tester's own settings, KEY=VALUE lines (zy_board=, zy_dtb=, zy_root=,
 # zy_args=), read over the ones above. Loaded where the kernel goes next,
 # as nothing else is there yet, the R36S's way (board/r36s/boot-prelude.cmd).
