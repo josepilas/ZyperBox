@@ -137,8 +137,8 @@ redistribution (LICENSING.md has the separated routes). The pack
 script installs make, python3 and wget in the bare Debian pack
 container when missing; GXL needs only those and the shell tools,
 per the FIP's README. U-Boot cross-compiles with
-`aarch64-linux-gnu-` on x86-64 hosts (`gcc-aarch64-linux-gnu` in the
-Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
+`aarch64-linux-gnu-` on x86-64 hosts (`gcc-aarch64-linux-gnu` in
+the Dockerfile). The new scripts carry GPL-3.0-or-later SPDX lines.
 
 State at this writing: the recipe was written before there was a
 Docker host to run it on, so the bootloader was *not* built then.
