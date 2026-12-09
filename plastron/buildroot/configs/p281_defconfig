@@ -64,6 +64,14 @@ BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
 # own USB port is a host port; this is for a USB-Ethernet or USB-Wi-Fi link
 # while the wired Ethernet is not up, and for the first starts' reports)
 BR2_PACKAGE_DROPBEAR=y
+# evtest, for the first starts' input facts over that cable (or the serial
+# console): run it, pick the pad, press A and B and move the sticks, and it
+# says which code each button sends (a Nintendo-order pad sends A and B the
+# other way round) and each axis's range and flat - the two things the boot
+# log cannot say, it reading what the devices are, not what they send
+# (device.sh's device_log takes the names and the capability bitmaps; the
+# launcher never runs evtest)
+BR2_PACKAGE_EVTEST=y
 
 # Images: FAT boot partition and one card image (board/p281/genimage.cfg);
 # the root is the squashfs below

@@ -67,9 +67,13 @@ device_radios() { wifi_follow; }
 # What a test card's log needs to say about the box it runs on (the first
 # card's questions, WORKLOG.md Phase 5): which tree booted, the kernel's
 # lines about the display, the mmc devices (which one is the card, which the
-# eMMC or the NAND), the input devices with their names (which gamepad), the
-# Wi-Fi bus's devices, and the sound card. In the background: nothing waits
-# on it
+# eMMC or the NAND), the input devices with their names and capability
+# bitmaps (which gamepad answered, and which codes and axes it can send - a
+# pad without the face keys the launcher maps shows at once), the Wi-Fi
+# bus's devices, and the sound card. What the log cannot say - the order a
+# pad sends A and B in, each axis's range and flat - evtest answers over
+# the cable or the console, and the card carries it (p281_defconfig). In
+# the background: nothing waits on it
 device_log() {
 	{
 		echo "p281: model $(tr -d '\0' < /proc/device-tree/model 2> /dev/null)"
@@ -77,7 +81,12 @@ device_log() {
 		ls /dev/mmcblk* 2> /dev/null | sed 's/^/p281: card /'
 		dmesg 2> /dev/null | grep -iE 'meson|hdmi|lima|drm|mmc[0-9]|nand|aiu|snd|scpi|thermal' |
 			sed 's/^/kernel: /'
-		grep -E '^(N|H):' /proc/bus/input/devices 2> /dev/null | sed 's/^/p281: input /'
+		# N: the name; B: the kernel's capability bitmaps (EV, KEY,
+		# ABS - which codes and axes the device can send); H: the
+		# handlers. The bitmaps are read as hex, a bit a code: the
+		# launcher's face keys are BTN_SOUTH/EAST/WEST/NORTH, bits
+		# 304-307 of KEY
+		grep -E '^(N|B|H):' /proc/bus/input/devices 2> /dev/null | sed 's/^/p281: input /'
 		# The SDIO bus, where a board's own Wi-Fi module sits: which chip
 		# answers there is the first card's question (an AP6330 would,
 		# brcmfmac; the SSV and Realtek ones have no mainline driver)
