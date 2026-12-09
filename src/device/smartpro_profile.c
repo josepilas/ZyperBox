@@ -124,6 +124,7 @@ const device_profile device_profile_smartpro = {
 	 * Brick's (moroboshi69's Hardware Check walk, 2026-11-30) */
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_BUILTIN,
+	.battery = true,
 	.thermal_zones = smartpro_zones,
 	/* 3.40 V, the Brick's: the same AXP717 and a 4.2 V cell. The chip's own
 	 * power-off voltage is its reset value, 2.6 V (REG 24 bits 6:4 at 0, the

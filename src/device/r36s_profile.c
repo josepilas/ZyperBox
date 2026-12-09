@@ -138,6 +138,7 @@ const device_profile device_profile_r36s = {
 	/* No radio of its own; a USB adapter on the OTG port, as the Pixel 2
 	 * takes one, not yet tried on an R36S */
 	.wifi = DEV_WIFI_ADAPTER,
+	.battery = true,
 	.thermal_zones = r36s_zones,
 	/* None until a real R36S's cutoff is measured: ROCKNIX's battery table
 	 * for it (rk3326-gameconsole-r3xs.dtsi, the BSP's curve) puts 3.38 V at
