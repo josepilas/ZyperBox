@@ -64,6 +64,7 @@ void plat_profile_ids(char *out, size_t n)
 }
 
 bool plat_has_bluetooth(void)        { return active->bluetooth; }
+bool plat_has_battery(void)          { return active->battery; }
 bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
