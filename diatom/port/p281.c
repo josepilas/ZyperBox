@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* P281 port: the GKD Pixel 2's (port/pixel2.c), whose KMS/GBM/EGL
  * presentation, evdev gamepad reading, SDL audio and OSD bar it shares,
  * with the box's own facts (docs/devices/p281.md):
