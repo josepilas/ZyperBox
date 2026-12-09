@@ -98,25 +98,6 @@ build time, and the build produces:
 - `plastron/out/p281-sdcard.img`, which embeds `u-boot-p281.bin` at offset
   512.
 
-The FIP is assembled at build time from the pinned tool, and the card image
-that embeds the bootloader ships in pre-releases.
-
-### Routes to a distributable card
-
-1. **The stock loader route.** A box whose eMMC still has its stock loader
-   reads the card's `boot.scr` when it finds no other system (the route
-   `docs/devices/p281.md` records for community SD images). A card built
-   without the FIP would carry no Amlogic proprietary code and could be
-   published once the branding gate below is clear. This route is documented but **not yet
-   tried with this card**, and a box whose eMMC was wiped cannot use it.
-2. **Written permission from Amlogic.** If Amlogic grants permission to
-   redistribute the FIP files, keep their notice and comply with the terms of
-   that permission.
-3. **Open signing tools and the user's own blobs.** If open tools can sign a
-   FIP and the user supplies the Amlogic blobs from their own device, no
-   Amlogic file is redistributed. No such toolchain is part of ZyperBox
-   today.
-
 ## The branding gate
 
 [NOTICE](NOTICE)'s section 7(e) grants no permission to use the ZyperOS name,
@@ -161,9 +142,8 @@ For any binary that is published:
 - The About screen and its `Licenses` folder, with the attribution section
   7(b) requires.
 
-A source-only release of the fork is not blocked by the FIP, because the FIP
-is not in the repository. It is still subject to the notices and to the
-trademark terms for any art it carries.
+The FIP is not in the repository. A source-only release is still subject to
+the notices and to the trademark terms for any art it carries.
 
 ## The P281 release checklist
 
