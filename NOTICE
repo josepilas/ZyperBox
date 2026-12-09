@@ -113,3 +113,25 @@ Public License, version 3 or later, and stay under it for whoever received
 them. For a short time after that the code was under the PolyForm Shield
 License 1.0.0. From this change on it is under GPL-3.0-only with the terms
 above.
+
+ZyperBox: a fork, and what it changed
+-------------------------------------
+
+This repository is **ZyperBox**, an independent fork of ZyperOS by Tarik
+Caramanico (https://github.com/tarikbc/ZyperOS), made on 2026-12-09. It
+adds the Amlogic S905W TV box port - the P281 reference board and its P282
+revision: the device profile, platform layer, input table, Diatom port,
+plastron board files, kernel and bootloader recipes, documentation and the
+host checks that go with them. The upstream project is not affiliated with
+this fork and has not endorsed it.
+
+ZyperBox distributes the upstream work and its modifications under the GNU
+General Public License, version 3 only, with the additional terms above.
+The copyright notice above and this NOTICE apply to the fork as they do to
+upstream. The fork's own P281 files state their license with an SPDX line;
+LICENSING.md is the inventory.
+
+ZyperOS's name, lockup and Zyper art are not the fork's to ship as its own
+identity. Section 7(e)'s term above and TRADEMARK.md say where the line
+is; naming ZyperOS to say where the work came from is allowed, presenting
+ZyperBox as ZyperOS is not.
