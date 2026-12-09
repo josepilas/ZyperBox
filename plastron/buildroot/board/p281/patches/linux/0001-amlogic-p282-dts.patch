@@ -1,0 +1,81 @@
+From: ZyperBox
+Subject: [PATCH] arm64: dts: amlogic: the P282 revision of the S905W P281 board
+
+The P282 device tree of ZyperBox (docs/devices/p281.md, "The two
+boards"): the boxes whose stock firmware reports P282 differ from the P281
+ones in the small parts a vendor swaps between production runs - the Wi-Fi
+SDIO module and the storage (NAND where the P281 has eMMC) - and this is
+the file those deltas land in as a unit reports them. The base is
+mainline's own P281 tree, unmodified (meson-gxl-s905w-p281.dts, upstream
+Linux 7.1.2), which a P282 boots meanwhile.
+
+Applied by Buildroot (configs/p281_defconfig, BR2_LINUX_KERNEL_PATCH) with
+the kernel's arch/arm64/boot/dts/amlogic/Makefile at v7.1.2 (gregkh's
+mirror of the stable tree).
+
+---
+diff --git a/arch/arm64/boot/dts/amlogic/Makefile b/arch/arm64/boot/dts/amlogic/Makefile
+index 15f9c81..e46757a 100644
+--- a/arch/arm64/boot/dts/amlogic/Makefile
++++ b/arch/arm64/boot/dts/amlogic/Makefile
+@@ -63,6 +63,7 @@ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905d-vero4k-plus.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905w-jethome-jethub-j80.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905w-p281.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905w-tx3-mini.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905w-p282-zyperos.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905x-hwacom-amazetv.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905x-khadas-vim.dtb
+ dtb-$(CONFIG_ARCH_MESON) += meson-gxl-s905x-libretech-cc-v2.dtb
+diff --git a/arch/arm64/boot/dts/amlogic/meson-gxl-s905w-p282-zyperos.dts b/arch/arm64/boot/dts/amlogic/meson-gxl-s905w-p282-zyperos.dts
+new file mode 100644
+index 0000000..84905c7
+--- /dev/null
++++ b/arch/arm64/boot/dts/amlogic/meson-gxl-s905w-p282-zyperos.dts
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * The P282 revision of the P281 S905W reference board (ZyperBox's
++ * docs/devices/p281.md, "The two boards"). The boxes that report P282 on
++ * their stock firmware differ from the P281 ones in the small parts a
++ * vendor swaps between production runs, and the two known so far are the
++ * Wi-Fi module and the storage: SSV6051P/SSV6501P or RTL8189 SDIO modules
++ * where the shared P281 base names none (no mainline driver for either;
++ * the SDIO bus itself is the base's sd_emmc_a), and NAND flash on some
++ * units where the P281 carries eMMC.
++ *
++ * Both are untried: the nodes land here as a unit reports them, the NAND
++ * one (Amlogic's NFC controller, the kernel's CONFIG_MTD_NAND_MESON) from
++ * the unit's own stock device tree, which is where CoreELEC's advice says
++ * a box's facts are read (their thread "X96 mini p281 and p282"). A P281
++ * tree boots a P282 meanwhile: the community's finding on the T95S1
++ * (S905W, P282) with the P281 family's trees - wired network and USB up,
++ * the Wi-Fi chip unclaimed - and ZyperBox's own plan until a P282's facts
++ * are in (board/p281/boot-prelude.cmd picks this tree with zy_board=p282
++ * in p281-boot.txt).
++ *
++ * The base is the P281's own (meson-gxl-s905w-p281.dts, upstream Linux,
++ * unmodified): 1 GB in the memory node, USB in host mode, and everything
++ * else from meson-gx-p23x-q20x.dtsi - the AO UART console, the SD card,
++ * the eMMC, the SDIO bus, HDMI, CVBS, the AIU sound card, IR, the internal
++ * 10/100 Ethernet PHY. Upstream has no "amlogic,p282" binding anywhere, so
++ * the compatible stays the P281's and only the model says P282.
++ */
++
++/dts-v1/;
++
++#include "meson-gxl-s905x.dtsi"
++#include "meson-gx-p23x-q20x.dtsi"
++
++/ {
++	compatible = "amlogic,p281", "amlogic,s905w", "amlogic,meson-gxl";
++	model = "Amlogic Meson GXL (S905W) P282 Development Board (ZyperBox)";
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x0 0x0 0x0 0x40000000>;
++	};
++};
++
++&usb {
++	dr_mode = "host";
++};
