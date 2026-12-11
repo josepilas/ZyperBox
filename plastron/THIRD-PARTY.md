@@ -148,6 +148,33 @@ Diatom's.
   https://github.com/sudowaffles/dtb-r36s-v30-20251811 (GPL-2.0).
   `board/r36s/overlays/README` lists which file each comes from.
 
+## P281 and P282 (a start, no image yet)
+
+- **Linux** 7.1.2 (GPL-2.0), https://kernel.org, unmodified: the generic
+  arm64 defconfig and `board/p281/linux-p281.fragment` carry the GXL
+  drivers. No vendor kernel and no vendor patches.
+- **The P281 device tree**, `meson-gxl-s905w-p281.dts` (GPL-2.0-or-later or
+  MIT, (c) 2018 Martin Blumenstingl), as mainline Linux 7.1.2 has it,
+  unchanged, with the S905X's shared `meson-gx-p23x-q20x.dtsi`.
+- **The P282 device tree**, `board/p281/dts/meson-gxl-s905w-p282-zyperos.dts`
+  (GPL-2.0-or-later or MIT), ours, on the P281's, for the revision's Wi-Fi
+  and storage deltas. Its build is `patches/linux/0001-amlogic-p282-dts.patch`
+  (GPL-2.0, as the kernel is).
+- **U-Boot** v2025.10 (GPL-2.0-or-later), https://u-boot.org: the
+  `p212_defconfig` and `board/p281/u-boot/p281.config`, which names the
+  P281's own device tree, built by `scripts/build-p281-bootloader.sh` and
+  never committed.
+- **amlogic-boot-fip** (Amlogic's own terms, not an open-source license),
+  https://github.com/LibreELEC/amlogic-boot-fip, commit c592f26d: the
+  signing tools and the P212 fileset, including the DDR layout `acs.bin`
+  the community's P281-family boxes run on. The repository does not carry
+  it; `scripts/pack-p281-bootloader.sh` downloads it at build time, and the
+  FIP, the USB pair and the card are build products in `out/`.
+  `LICENSING.md` records the terms and the preview release.
+- **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES 2.0 for the
+  Mali-450, through Lima (`package/mesa3d-px2/`, Lima on and Panfrost off
+  for this board).
+
 ## Files in this repository that aren't plastron's
 
 ```
