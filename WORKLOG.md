@@ -549,6 +549,31 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-11** (session 8): the preview build, moved into the WSL, and
+  a disk fault found on the way. The build host's C: had reached zero
+  bytes free, and WSL's ext4 remounted itself read-only mid-build
+  (`tar: Cannot mkdir: Read-only file system`, then
+  `/var/lib/containerd/.../meta.db: read-only file system`): the
+  virtual disk's `df` showed 952 GB free while the host had none, so
+  ext4's writes failed at the VHDX. The disk is mostly
+  `Ubuntu-24.04`'s image, 87 GB allocated but 33 GB used; WSL's sparse
+  conversion refused (`--set-sparse` is disabled for possible data
+  corruption), diskpart's compact recovered 1 GB, and `fstrim` cannot
+  shrink a non-sparse VHDX. What did work was proved with a 1 GB test:
+  writing into blocks an ext4 deletion had freed reused the VHDX's
+  already-allocated blocks (host grew 3 MB). So the build moved into
+  Ubuntu-24.04: with the maintainer's OK the PS3 and nat64 trees
+  (`ps3dev`, `ps3dev-tmp`, `ps3toolchain`, `nat64-build`) and the
+  `/var/tmp` omori builds went, 19 GB freed inside the image and every
+  LilSmokeOS path kept (`lilsmoke-*`, `gta-vc`, `device-libs`,
+  `.local/share/lilsmoke`); Docker 29.1.3 with its data-root at
+  `/var/tmp/docker`, qemu-user-static for the ARM64 core containers,
+  and the branch cloned there at `c1efd02`. A dArkOS clone image
+  (11.56 GB, `Downloads/IO09`) went too, by permission, for host
+  headroom. The 18 pinned cores `mk/fetch-vendor.sh` carries are in;
+  the other 18 build now, and `make p281-bootloader` is running. No
+  hardware test.
+
 - **2026-12-10** (session 7): Phase 5's kit hardened and Phase 6's
   groundwork done - nothing on a box, still. The card gains evtest
   (`p281_defconfig`): the log reads what the input devices are, and
