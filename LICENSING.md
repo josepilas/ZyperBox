@@ -98,6 +98,11 @@ build time, and the build produces:
 - `plastron/out/p281-sdcard.img`, which embeds `u-boot-p281.bin` at offset
   512.
 
+The **`v0.1.0-p281-preview` card** is published with that FIP embedded, by the
+maintainer's decision, as an untested preview for P281 testers. The FIP is
+still Amlogic confidential and is not in the repository; the preview is not a
+statement that it may be redistributed, and it is not a supported release.
+
 ## The branding gate
 
 [NOTICE](NOTICE)'s section 7(e) grants no permission to use the ZyperOS name,

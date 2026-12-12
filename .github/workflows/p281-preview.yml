@@ -1,0 +1,240 @@
+# The first P281 test card. Keep the normal installer/release workflow out
+# of this preview: it has no installer row and has not run on a real box.
+name: P281 preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [zyperbox/p281-foundation]
+    paths: [.github/workflows/p281-preview.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p281-preview
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  vendor:
+    if: github.repository == 'josepilas/ZyperBox' && github.ref == 'refs/heads/zyperbox/p281-foundation'
+    name: Vendor / ${{ matrix.component }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm]
+        component:
+          - fetched
+          - small-cores
+          - fake08
+          - flycast2021
+          - freej2me
+          - mupen64plus-next
+          - parallel-n64
+          - pcsx-rearmed
+          - ppsspp
+          - scummvm
+          - tic80
+          - yabasanshiro
+        include:
+          # These two recipes use an amd64 cross compiler. Keep mGBA on
+          # the host architecture that produced its verified 27ab6bf8 pin.
+          # DSperate's ARM64 runtime checks still need binfmt/QEMU.
+          - component: mgba-bridge
+            runner: ubuntu-24.04
+          - component: dsperate
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Make room for source builds
+        if: matrix.component != 'fetched'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h /
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.component == 'dsperate'
+        with:
+          platforms: arm64
+      - name: Build or fetch the pinned vendor files
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          case "$COMPONENT" in
+            fetched)
+              sh mk/fetch-vendor.sh "$RUNNER_TEMP/downloads"
+              ;;
+            dsperate)
+              SRC="$RUNNER_TEMP/dsperate" sh mk/build-dsperate.sh
+              ;;
+            *)
+              sh "mk/build-$COMPONENT.sh" "$RUNNER_TEMP/$COMPONENT"
+              ;;
+          esac
+          sh mk/core-stamp.sh check vendor
+      - name: Preserve the complete vendor tree
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          # Tar preserves executable bits, links and .pin files; uploading
+          # individual files as an Actions artifact loses executable bits.
+          tar -C vendor -cf "$RUNNER_TEMP/vendor-$COMPONENT.tar" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p281-vendor-${{ matrix.component }}
+          path: ${{ runner.temp }}/vendor-${{ matrix.component }}.tar
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: P281 bootloader and SD card
+    needs: vendor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Make room for Buildroot
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h /
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: p281-vendor-*
+          path: ${{ runner.temp }}/vendor-parts
+          merge-multiple: true
+      - name: Assemble and check the vendor tree
+        run: |
+          mkdir -p vendor
+          for part in "$RUNNER_TEMP"/vendor-parts/vendor-*.tar; do
+            tar -C vendor -xf "$part"
+          done
+          sh mk/core-stamp.sh check vendor
+          python3 - <<'PY'
+          from pathlib import Path
+
+          required = set()
+          for line in Path("config/systems.cfg").read_text().splitlines():
+              fields = line.split("|")
+              if fields[0] == "sys":
+                  required.update(core.strip() for core in fields[3].split(",")
+                                  if core.strip() != "port" and not core.strip().startswith("run:"))
+          missing = sorted(core for core in required
+                           if not Path(f"vendor/cores/{core}_libretro.so").is_file())
+          if missing:
+              raise SystemExit("Missing required cores: " + ", ".join(missing))
+          for directory in ("ppsspp", "scummvm", "freej2me"):
+              if not Path(f"vendor/{directory}/.pin").is_file():
+                  raise SystemExit(f"Missing vendor/{directory}/.pin")
+          print(f"All {len(required)} required cores and the auxiliary data pins are present")
+          PY
+          # A fresh public build must not contain a developer's SSH key.
+          test ! -e plastron/local/authorized_keys
+          test ! -e .screenscraper.env
+      - name: Build the FIP bootloader
+        run: make -C plastron p281-bootloader 2>&1 | tee "$RUNNER_TEMP/p281-bootloader.log"
+      - name: Build the P281 image
+        run: make -C plastron p281 2>&1 | tee "$RUNNER_TEMP/p281-image.log"
+      - name: Verify the embedded FIP, compress and check the image
+        run: |
+          docker run --rm -v plastron-work:/work:ro plastron-builder \
+            /work/output-p281/host/bin/unsquashfs -ll /work/output-p281/images/rootfs.squashfs \
+            > "$RUNNER_TEMP/p281-rootfs.txt"
+          if grep -Eq '(^|/)root/\.ssh/authorized_keys([[:space:]]|$)' "$RUNNER_TEMP/p281-rootfs.txt"; then
+            echo 'The built root filesystem contains a developer SSH key' >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          bootloader = Path("plastron/out/p281-bootloader/u-boot-p281.bin").read_bytes()
+          if bootloader[16:20] != b"@AML":
+              raise SystemExit("The bootloader lacks the Amlogic FIP signature")
+          with Path("plastron/out/p281-sdcard.img").open("rb") as image:
+              image.seek(510)
+              if image.read(2) != b"\x55\xaa":
+                  raise SystemExit("The card lacks an MBR signature")
+              image.seek(512)
+              if image.read(len(bootloader)) != bootloader:
+                  raise SystemExit("The image does not contain the built FIP at offset 512")
+          print(f"Verified {len(bootloader)} FIP bytes at card offset 512")
+          PY
+          xz -T0 -6 -k plastron/out/p281-sdcard.img
+          xz --test plastron/out/p281-sdcard.img.xz
+          cd plastron/out
+          sha256sum p281-sdcard.img.xz > p281-sdcard.img.xz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p281-preview-image
+          path: |
+            plastron/out/p281-sdcard.img.xz
+            plastron/out/p281-sdcard.img.xz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p281-build-logs
+          path: ${{ runner.temp }}/p281-*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Publish unstable preview
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_SHA: ${{ github.sha }}
+      TAG: v0.1.0-p281-preview
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: p281-preview-image
+          path: release
+      - name: Publish the tested artifact as a pre-release
+        working-directory: release
+        run: |
+          sha256sum --check p281-sdcard.img.xz.sha256
+          xz --test p281-sdcard.img.xz
+          printf '%s\n' 'Initial preview for testing on the X96 Mini / P281.' > "$RUNNER_TEMP/p281-notes.md"
+
+          # Never move an existing tag to a different build. A failed
+          # publication can resume the draft from this exact workflow SHA.
+          existing_tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" \
+            --jq '.[] | select(.ref == "refs/tags/v0.1.0-p281-preview") | [.object.type, .object.sha] | @tsv')
+          if [ -n "$existing_tag" ]; then
+            read -r object_type object_sha <<< "$existing_tag"
+            test "$object_type" = commit && test "$object_sha" = "$BUILD_SHA" || {
+              echo "$TAG already points to a different build" >&2
+              exit 1
+            }
+          fi
+          release_id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == "v0.1.0-p281-preview") | .id')
+          if [ -n "$release_id" ]; then
+            test "$(gh api "repos/$GH_REPO/releases/$release_id" --jq .draft)" = true || {
+              echo "$TAG is already published; refusing to replace its image" >&2
+              exit 1
+            }
+          else
+            gh release create "$TAG" --target "$BUILD_SHA" --draft --prerelease --latest=false \
+              --title 'ZyperBox P281 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
+          fi
+          gh release upload "$TAG" p281-sdcard.img.xz --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false \
+            --title 'ZyperBox P281 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
+          gh release view "$TAG" --json url,isDraft,isPrerelease,tagName

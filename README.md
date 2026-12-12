@@ -13,10 +13,12 @@ It is not the upstream project, and it is not a finished port.
 
 The source builds a complete P281 device - profile, platform layer, input,
 Diatom port, board files, kernel and bootloader recipes - and the host checks
-hold it together. There is **no release, no installer row and no supported
-card image**, and no hardware test has been possible. The first test card on a
-P281 and a P282 is Phase 5; [`WORKLOG.md`](WORKLOG.md) is the phase map and the
-record.
+hold it together. A first **preview card image** is published for testing:
+[`v0.1.0-p281-preview`](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview)
+carries `p281-sdcard.img.xz`, written to a card at sector 0. It is a preview,
+not a supported release; there is **no installer row**, and no hardware test has
+been possible. The first test card on a P281 and a P282 is Phase 5;
+[`WORKLOG.md`](WORKLOG.md) is the phase map and the record.
 
 What that means in practice:
 
@@ -143,13 +145,15 @@ packages keep their own licenses. New independent components prefer MPL-2.0
 where that is legally possible; the P281 code is part of the GPL work and
 stays GPL-3.0-only.
 
-**No FIP-bearing binary is published.** `amlogic-boot-fip` is Amlogic
-confidential under an SLA and forbids redistribution, so neither the FIP nor a
-card image that embeds it may be released. The fork also still carries
-ZyperOS's name, lockup and Zyper art in places, which a fork may not ship as
-its own branding under the NOTICE's trademark term; a branding pass comes
-before any binary release. [`LICENSING.md`](LICENSING.md) is the inventory and
-the release gate.
+**The preview image carries the FIP.** `amlogic-boot-fip` is Amlogic
+confidential under an SLA; the repository does not carry it, and `make
+p281-bootloader` downloads it at build time. The `v0.1.0-p281-preview` card
+embeds the FIP that build produces, by the maintainer's decision recorded in
+[`LICENSING.md`](LICENSING.md). The fork also still carries ZyperOS's name,
+lockup and Zyper art in the boot animation and About screen; the branding pass
+and the complete corresponding source archive are the remaining gates before a
+non-preview release. [`LICENSING.md`](LICENSING.md) is the inventory and the
+release gate.
 
 ## Credits
 

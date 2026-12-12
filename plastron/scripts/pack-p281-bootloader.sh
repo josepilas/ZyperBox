@@ -10,7 +10,9 @@
 # written permission (plastron/THIRD-PARTY.md, LICENSING.md). It is what
 # LibreELEC, Armbian and CoreELEC build with, and U-Boot's own documentation
 # points at it (docs.u-boot.org, "Pre-Generated FIP File Repo"). This script
-# uses it for a local build; nothing it makes may be committed or published.
+# uses it for a local build; the repository never carries the FIP. The
+# v0.1.0-p281-preview card embeds it by the maintainer's decision
+# (LICENSING.md), as an untested preview, not a supported release.
 #
 # The P212's fileset, not a P281's: there is no P281 fileset in the repo,
 # and none is needed - on GXL the signing is the SoC's, and the one part

@@ -44,7 +44,7 @@ PIN=e31759b24e7a4e3899285ff720d7b573ac328ae7   # libretro/mgba, what CORES.md pi
 FIXES="543a197582c30364584d773a974d7f991892fa43:src/gb/mbc.c
 685023e05d90d87050fb357f46f7bd2d907083f5:src/gba/audio.c
 8485192285a42e8c4d68c0d372ef9c1b6008d80a:src/core/interface.c"
-SHA=fa58e9e986344d446e4cf21ef874ec88f8a93aefd287ae0c624a5a6dec839b06   # the core this builds
+SHA=27ab6bf8e3a390bf32a5496ed49c83da2d4aa3d8ff7ee90dea194d01736c0cc1   # the core this builds (2026-12-11)
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 docker build -q -f "$ROOT/mk/mgba-bridge.Dockerfile" -t mgba-xbuild "$ROOT/mk" >/dev/null
@@ -97,10 +97,14 @@ aarch64-linux-gnu-strip --strip-unneeded /src/bl/mgba_libretro.so
   || { echo "!! not hardened - the official build has 9 such symbols" >&2; exit 1; }
 '
 # The image is pinned by digest and its packages by snapshot, and the build
-# has no git, so the same tree gives the same bytes: two clean clones, two
-# builds, one sha256 (2026-11-16). The 1.0.x cards' mgba was this script's
-# build with one fix, the same build ID, without the .comment section their
-# Buildroot strip takes off.
+# has no git, so the same tree gives the same bytes: two clean builds, one
+# sha256 (2026-12-11). The older pin (fa58e9e9, 2026-11-16) was not
+# reproducible on x86-64: without the cross LTO plugin in
+# /usr/lib/bfd-plugins, ar could not index zlib's LTO objects and the link
+# test failed on crc32. With the plugin linked where binutils looks, the
+# core links and the same two-build check gives 27ab6bf8. The 1.0.x cards'
+# mgba was this script's build with one fix, the same build ID, without the
+# .comment section their Buildroot strip takes off.
 GOT=$(shasum -a 256 "$SRC/bl/mgba_libretro.so" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! mgba sha256 $GOT, expected $SHA" >&2

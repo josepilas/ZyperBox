@@ -162,8 +162,9 @@ r36s-kernel: builder volume
 # (FLAVOR=p281, configs/p281_defconfig), in output-p281, out/p281-sdcard.img.
 # Its first stage comes from make p281-bootloader, in the build volume: it
 # is not committed, because the Amlogic FIP half of it may not be
-# redistributed (LICENSING.md). The card image embeds it, so the image is
-# for a tester's own box, not for publication.
+# redistributed (LICENSING.md). The card image embeds it; the
+# v0.1.0-p281-preview card is published as an untested preview by the
+# maintainer's decision, and that does not make the FIP redistributable.
 p281: builder volume cores
 	@docker run --rm -v $(VOLUME):/work $(IMAGE) test -f /work/p281-bootloader/u-boot-p281.bin || \
 		{ echo "no P281 bootloader yet: make p281-bootloader first. Its Amlogic FIP" \

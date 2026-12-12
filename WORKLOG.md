@@ -40,10 +40,10 @@ everywhere, and already used as retro consoles.
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | waiting on the cards; the card build itself now exists (`make p281`) | `make -C plastron p281` |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | preview build resumed in session 9; no hardware test yet | `make -C plastron p281` |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
-| 8 | The installer's row, the site, the release: `config/devices`, never before a tester passes a card | far; the gates are written (LICENSING.md), the release is not | porting.md steps 8 to 10 |
+| 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | supported release still waits; the maintainer authorized the unstable `v0.1.0-p281-preview` test card separately | porting.md steps 8 to 10; LICENSING.md |
 
 ## Phase 1, in short (what the investigation found)
 
@@ -548,6 +548,25 @@ sandbox with the dev headers the home machine lacked).
 | everything on a real box | **not run** | - |
 
 ## Session log
+
+- **2026-12-12** (session 9, preview build in progress): resumed from
+  `da8906f` and the AMTEST checkout. The host now has 34 GB free; WSL's
+  Docker data and the previous bootloader survived. The core inventory is
+  29 of 36: FreeJ2ME, both N64 cores, PPSSPP, ScummVM, TIC-80 and
+  YabaSanshiro remain. Preserved the uncommitted build fixes: create and
+  chown `/work` before Docker's volume copy-up, and expose the cross GCC
+  LTO plugin to binutils for mGBA (the installed core and both previous
+  independent builds match `27ab6bf8`). Preserved the maintainer's preview
+  authorization and documentation changes. `make -C plastron
+  p281-bootloader` completed again: the pinned inputs verified, U-Boot
+  compiled, and the FIP is 983040 bytes (USB pair: 49152 and 933888).
+  `check-devicegen`, `check-plastron-flavors` and shell syntax checks pass.
+  A dedicated preview workflow will
+  build cores on native ARM runners (the existing x86 cross recipes keep
+  their own runners), assemble with both requested make targets, validate
+  and xz-compress the card, and publish only the requested unstable tag.
+  No box has been tested; completion and artifact checks will be recorded
+  here before this session closes.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero

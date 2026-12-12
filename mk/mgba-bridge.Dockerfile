@@ -27,4 +27,13 @@ RUN apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --n
         make \
     && rm -rf /var/lib/apt/lists/*
 
+# binutils' ar, ranlib and nm load the LTO plugin from /usr/lib/bfd-plugins.
+# The native libgcc-dev package links it there; the cross one leaves it in
+# /usr/lib/gcc-cross, so plain ar cannot index the LTO objects a Release
+# build makes (-flto), and zlib's crc32 is then never pulled in. Link it
+# where binutils looks, as the native package does.
+RUN mkdir -p /usr/lib/bfd-plugins \
+    && ln -s "$(aarch64-linux-gnu-gcc -print-file-name=liblto_plugin.so)" \
+        /usr/lib/bfd-plugins/liblto_plugin.so
+
 WORKDIR /work

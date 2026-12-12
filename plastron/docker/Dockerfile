@@ -13,7 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc-aarch64-linux-gnu \
     && rm -rf /var/lib/apt/lists/*
 
-# Buildroot refuses to run as root
-RUN useradd -m -u 1000 builder
+# Buildroot refuses to run as root. /work is created here, as root, and
+# handed to builder: WORKDIR would create it root-owned, and Docker's volume
+# copy-up copies that ownership into an empty plastron-work volume, which
+# would undo the Makefile's chown of the volume on every mount.
+RUN useradd -m -u 1000 builder \
+    && mkdir -p /work \
+    && chown builder:builder /work
 USER builder
 WORKDIR /work
