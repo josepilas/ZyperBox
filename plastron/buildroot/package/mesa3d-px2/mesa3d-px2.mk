@@ -26,8 +26,9 @@ MESA3D_PX2_DRIVERS = $(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),panfrost)$(if $(BR2
 # (docs/drivers/panfrost.rst): build them for the host with LLVM, then build
 # the device's Mesa with -Dmesa-clc=system -Dprecomp-compiler=system, which
 # takes them from the PATH and needs no LLVM of its own. Lima (Utgard) has
-# none of these programs: a Lima-only build takes no host-mesa3d-px2 and
-# turns both options off (below).
+# none of these programs: a Lima-only build takes no host-mesa3d-px2.
+# Mesa's auto choices build no compiler when no selected driver needs one;
+# these are combo options (enabled/system/auto), not disabled features.
 MESA3D_PX2_DEPENDENCIES = \
 	host-bison \
 	host-flex \
@@ -69,8 +70,8 @@ MESA3D_PX2_CONF_OPTS = \
 	-Dgallium-va=disabled \
 	-Dgallium-rusticl=false \
 	-Dmicrosoft-clc=disabled \
-	-Dmesa-clc=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,disabled) \
-	-Dprecomp-compiler=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,disabled) \
+	-Dmesa-clc=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,auto) \
+	-Dprecomp-compiler=$(if $(BR2_PACKAGE_MESA3D_PX2_PANFROST),system,auto) \
 	-Dspirv-tools=disabled \
 	-Dperfetto=false \
 	-Dteflon=false \

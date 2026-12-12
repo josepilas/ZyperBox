@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       reuse_vendor_run:
-        description: Prior run IDs, newest first and comma separated, for unchanged non-DS payloads
+        description: Prior run IDs, newest first and comma separated, for unchanged payloads
         type: string
         default: ''
 
@@ -106,9 +106,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Reuse unchanged non-DS payloads
+      - name: Reuse unchanged payloads
         id: reuse
-        if: inputs.reuse_vendor_run != '' && matrix.component != 'dsperate'
+        if: inputs.reuse_vendor_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -122,11 +122,14 @@ jobs:
             test "$previous_branch" = zyperbox/p281-foundation
             previous_sha=$(gh api "repos/$GH_REPO/actions/runs/$previous_run" --jq .head_sha)
             git fetch --depth=1 origin "$previous_sha"
-            # Accept only the DS recipe and documentation changes. The
-            # PCSX Dockerfile affects only PCSX and is compared for that job.
-            paths=(. ':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile'
-              ':(exclude)README.md' ':(exclude)WORKLOG.md'
-              ':(exclude).github/workflows/p281-preview.yml')
+            # Image recipes do not build the vendored cores. Compare each
+            # affected compiler recipe for its own component, and compare
+            # every shared core input for all components.
+            paths=(. ':(exclude)plastron' ':(exclude)README.md'
+              ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
+            if [ "$COMPONENT" != dsperate ]; then
+              paths+=(':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile')
+            fi
             if [ "$COMPONENT" != pcsx-rearmed ]; then
               paths+=(':(exclude)mk/pcsx-rearmed.Dockerfile')
             fi
@@ -196,6 +199,33 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
           df -h /
+      - name: Identify the Buildroot configuration
+        id: build_cache
+        run: echo 'base=p281-build-v1-${{ hashFiles('plastron/docker/**', 'plastron/scripts/build.sh', 'plastron/scripts/flavor.sh', 'plastron/buildroot/configs/p281_defconfig', 'plastron/buildroot/board/p281/**', 'plastron/buildroot/board/zyperos/*.config', 'plastron/buildroot/Config.in', 'plastron/buildroot/external.mk') }}' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/p281-build-cache
+          key: ${{ steps.build_cache.outputs.base }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.build_cache.outputs.base }}-
+      - name: Restore a compatible unfinished build
+        id: resume
+        run: |
+          cache="$RUNNER_TEMP/p281-build-cache"
+          if [ ! -f "$cache/source-commit" ] || [ ! -f "$cache/work.tar.zst" ]; then exit 0; fi
+          previous_sha=$(cat "$cache/source-commit")
+          [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --depth=1 origin "$previous_sha"
+          # Resume only an identical tree or the known Mesa recipe repair.
+          # Other code/configuration changes get an empty Buildroot output.
+          if ! git diff --quiet "$previous_sha" HEAD -- . \
+            ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
+            ':(exclude)README.md' ':(exclude)WORKLOG.md' \
+            ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
+          make -C plastron builder
+          docker volume create plastron-work
+          zstd -dc "$cache/work.tar.zst" | docker run --rm -i --user root \
+            -v plastron-work:/work plastron-builder tar -C /work -xf -
+          echo 'restored=true' >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           pattern: p281-vendor-*
@@ -231,6 +261,9 @@ jobs:
           test ! -e .screenscraper.env
       - name: Build the FIP bootloader
         run: make -C plastron p281-bootloader 2>&1 | tee "$RUNNER_TEMP/p281-bootloader.log"
+      - name: Reconfigure Mesa after restoring build state
+        if: steps.resume.outputs.restored == 'true'
+        run: make -C plastron p281 P281_TARGET=mesa3d-px2-dirclean
       - name: Build the P281 image
         run: make -C plastron p281 2>&1 | tee "$RUNNER_TEMP/p281-image.log"
       - name: Verify the embedded FIP, compress and check the image
@@ -277,6 +310,23 @@ jobs:
           path: ${{ runner.temp }}/p281-*.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Preserve an unfinished Buildroot output
+        id: save_build
+        if: failure()
+        run: |
+          if ! docker volume inspect plastron-work >/dev/null 2>&1; then exit 0; fi
+          cache="$RUNNER_TEMP/p281-build-cache"
+          mkdir -p "$cache"
+          docker run --rm --user root -v plastron-work:/work:ro plastron-builder \
+            tar -C /work -cf - . | zstd -T0 -3 -f -o "$cache/work.tar.zst"
+          printf '%s\n' "$GITHUB_SHA" > "$cache/source-commit"
+          du -h "$cache/work.tar.zst"
+          echo 'saved=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        if: failure() && steps.save_build.outputs.saved == 'true'
+        with:
+          path: ${{ runner.temp }}/p281-build-cache
+          key: ${{ steps.build_cache.outputs.base }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   publish:
     name: Publish unstable preview

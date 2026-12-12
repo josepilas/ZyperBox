@@ -594,6 +594,21 @@ sandbox with the dev headers the home machine lacked).
   payloads from runs `49011360555` and `49006422424` after comparing source
   trees and checking current patch stamps; unrelated source changes force
   a fresh build. This avoids repeating the already-proven large core builds.
+  Run `49013121664` passed all 14 vendor jobs, including DSperate's original
+  `0361a61a` hash and its four runtime checks. The hosted FIP build passed.
+  The first full card build then stopped at Mesa configuration: Mesa 26.2.6
+  accepts `enabled/system/auto` for `mesa-clc` and `precomp-compiler`, not
+  `disabled`. Both Lima-only fallbacks now use `auto`; Mesa's driver list
+  excludes Lima from OpenCL compiler users, so no host compiler is added.
+  Panfrost retains `system`. All 31 target options were checked against the
+  SHA-verified Mesa source, and Lima/Panfrost/combined Make expansions pass.
+  Source: `meson.options` lines 831-865 and `meson.build` lines 950-974 in
+  `mesa-26.2.6.tar.xz` (SHA256 `b9436b3e1a8be76fbd4823dc884f90596ab7c6ac5e1867a305e66ffccfb31a92`).
+  Added preservation of a failed Buildroot volume in the Actions cache.
+  Restore requires the same configuration and identical source, allowing
+  only documentation/workflow or this Mesa recipe change; Mesa is cleaned
+  with its Buildroot target after restore. Vendor reuse also verifies each
+  component's own compiler recipe and permits independent image changes.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero
