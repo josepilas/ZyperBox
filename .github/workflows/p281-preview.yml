@@ -206,7 +206,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/p281-build-cache
           key: ${{ steps.build_cache.outputs.base }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ steps.build_cache.outputs.base }}-
+          restore-keys: |
+            ${{ steps.build_cache.outputs.base }}-
+            p281-build-v1-
       - name: Restore a compatible unfinished build
         id: resume
         run: |
@@ -215,16 +217,38 @@ jobs:
           previous_sha=$(cat "$cache/source-commit")
           [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --depth=1 origin "$previous_sha"
-          # Resume only an identical tree or the known Mesa recipe repair.
-          # Other code/configuration changes get an empty Buildroot output.
+          # Resume only identical inputs or the known Mesa/kernel-selector
+          # repairs. Compare every other defconfig line before extraction.
           if ! git diff --quiet "$previous_sha" HEAD -- . \
             ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
+            ':(exclude)plastron/buildroot/configs/p281_defconfig' \
             ':(exclude)README.md' ':(exclude)WORKLOG.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
+          compatible=$(python3 - "$previous_sha" <<'PY'
+          import pathlib, subprocess, sys
+          path = "plastron/buildroot/configs/p281_defconfig"
+          old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{path}"], text=True)
+          current = pathlib.Path(path).read_text()
+          selectors = ("BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
+                       "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=")
+          def remaining(text):
+              return [line for line in text.splitlines() if not line.startswith(selectors)]
+          print("yes" if remaining(old) == remaining(current) else "no")
+          PY
+          )
+          if [ "$compatible" != yes ]; then echo 'Different toolchain/system configuration; starting clean'; exit 0; fi
           make -C plastron builder
           docker volume create plastron-work
           zstd -dc "$cache/work.tar.zst" | docker run --rm -i --user root \
             -v plastron-work:/work plastron-builder tar -C /work -xf -
+          clean=()
+          if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk; then
+            clean+=(mesa3d-px2-dirclean)
+          fi
+          if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/configs/p281_defconfig; then
+            clean+=(linux-dirclean)
+          fi
+          echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
@@ -261,9 +285,11 @@ jobs:
           test ! -e .screenscraper.env
       - name: Build the FIP bootloader
         run: make -C plastron p281-bootloader 2>&1 | tee "$RUNNER_TEMP/p281-bootloader.log"
-      - name: Reconfigure Mesa after restoring build state
-        if: steps.resume.outputs.restored == 'true'
-        run: make -C plastron p281 P281_TARGET=mesa3d-px2-dirclean
+      - name: Reconfigure repaired packages after restoring build state
+        if: steps.resume.outputs.restored == 'true' && steps.resume.outputs.clean_targets != ''
+        env:
+          CLEAN_TARGETS: ${{ steps.resume.outputs.clean_targets }}
+        run: make -C plastron p281 P281_TARGET="$CLEAN_TARGETS"
       - name: Build the P281 image
         run: make -C plastron p281 2>&1 | tee "$RUNNER_TEMP/p281-image.log"
       - name: Verify the embedded FIP, compress and check the image

@@ -609,6 +609,16 @@ sandbox with the dev headers the home machine lacked).
   only documentation/workflow or this Mesa recipe change; Mesa is cleaned
   with its Buildroot target after restore. Vendor reuse also verifies each
   component's own compiler recipe and permits independent image changes.
+  Run `49034590127` passed Mesa and reached kernel configuration. Its named
+  defconfig setting made Buildroot append `_defconfig` to `defconfig`,
+  requesting nonexistent `defconfig_defconfig`. The P281 now selects
+  `BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=y`, Buildroot's documented
+  ARM64 mechanism for plain `make ARCH=arm64 defconfig`; the P281 fragment
+  is retained. Evaluation against Buildroot 2026.02.3's `linux.mk` reproduces
+  the old target and confirms the corrected one. Cache restore now allows
+  exactly this selector correction after comparing every other defconfig
+  line, and cleans Linux before resuming. Changes to any other toolchain
+  or system configuration still require a clean output.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero
