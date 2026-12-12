@@ -9,9 +9,14 @@ on:
         description: Build only DSperate and save its binary and build metadata
         type: boolean
         default: false
+      reuse_vendor_run:
+        description: Prior run IDs, newest first and comma separated, for unchanged non-DS payloads
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: p281-preview-${{ inputs.diagnose_ds && 'diagnostic' || 'image' }}
@@ -101,16 +106,53 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reuse unchanged non-DS payloads
+        id: reuse
+        if: inputs.reuse_vendor_run != '' && matrix.component != 'dsperate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIOUS_RUN: ${{ inputs.reuse_vendor_run }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          [[ "$PREVIOUS_RUN" =~ ^[0-9]+(,[0-9]+)*$ ]]
+          IFS=, read -ra previous_runs <<< "$PREVIOUS_RUN"
+          for previous_run in "${previous_runs[@]}"; do
+            previous_branch=$(gh api "repos/$GH_REPO/actions/runs/$previous_run" --jq .head_branch)
+            test "$previous_branch" = zyperbox/p281-foundation
+            previous_sha=$(gh api "repos/$GH_REPO/actions/runs/$previous_run" --jq .head_sha)
+            git fetch --depth=1 origin "$previous_sha"
+            # Accept only the DS recipe and documentation changes. The
+            # PCSX Dockerfile affects only PCSX and is compared for that job.
+            paths=(. ':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile'
+              ':(exclude)README.md' ':(exclude)WORKLOG.md'
+              ':(exclude).github/workflows/p281-preview.yml')
+            if [ "$COMPONENT" != pcsx-rearmed ]; then
+              paths+=(':(exclude)mk/pcsx-rearmed.Dockerfile')
+            fi
+            if ! git diff --quiet "$previous_sha" HEAD -- "${paths[@]}"; then continue; fi
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/$previous_run/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.name == \"p281-vendor-$COMPONENT\" and .expired == false) | .id")
+            if [ -z "$artifact" ]; then continue; fi
+            gh run download "$previous_run" --name "p281-vendor-$COMPONENT" --dir "$RUNNER_TEMP/reused-vendor"
+            mkdir -p vendor
+            tar -C vendor -xf "$RUNNER_TEMP/reused-vendor/vendor-$COMPONENT.tar"
+            sh mk/core-stamp.sh check vendor
+            echo "Reused $COMPONENT from run $previous_run ($previous_sha)"
+            echo 'reused=true' >> "$GITHUB_OUTPUT"
+            break
+          done
       - name: Make room for source builds
-        if: matrix.component != 'fetched'
+        if: matrix.component != 'fetched' && steps.reuse.outputs.reused != 'true'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
           df -h /
       - uses: docker/setup-qemu-action@v3
-        if: matrix.component == 'dsperate'
+        if: matrix.component == 'dsperate' && steps.reuse.outputs.reused != 'true'
         with:
           platforms: arm64
       - name: Build or fetch the pinned vendor files
+        if: steps.reuse.outputs.reused != 'true'
         env:
           COMPONENT: ${{ matrix.component }}
         run: |

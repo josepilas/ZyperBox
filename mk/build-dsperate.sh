@@ -20,8 +20,8 @@
 #
 # PGO: DSperate commits a GCC profile with each release, made with GCC 13.3 on
 # Ubuntu 24.04 (its CI), and the wrapper's build.sh applies it. A profile only
-# applies to the compiler that made it, so the build runs in the wrapper's own
-# Dockerfile, Ubuntu 24.04 with GCC 13.3 cross to aarch64. build.sh says how
+# applies to the compiler that made it, so mk/dsperate.Dockerfile fixes Ubuntu
+# 24.04's GCC 13.3 cross to aarch64 and its package snapshot. build.sh says how
 # much of the profile applied; on 2026-11-03 it was "0 functions without their
 # profile, 2 objects without one", which is what DSperate's CI reports too.
 #
@@ -198,8 +198,8 @@ git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-ext-bg.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-frame-direct.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-bands.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-zip-cache.patch"
-docker image inspect $IMAGE >/dev/null 2>&1 ||
-	docker build --platform $PLAT -q -t $IMAGE "$SRC" >/dev/null
+docker build --platform $PLAT -q -f "$ROOT/mk/dsperate.Dockerfile" \
+	-t $IMAGE "$ROOT/mk" >/dev/null
 
 docker run --rm --platform $PLAT -e DSPERATE_TUNE= -v "$SRC:/w" -w /w $IMAGE sh -c '
 set -e

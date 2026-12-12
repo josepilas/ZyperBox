@@ -584,6 +584,16 @@ sandbox with the dev headers the home machine lacked).
   Added a manual diagnostic mode that saves its binary, LTO build objects,
   generated version files and toolchain metadata for direct comparison.
   Normal preview builds retain the original hash gate and publication path.
+  The diagnostic binary comparison proves the remaining DS difference:
+  every executable/data ELF section is identical, while GCC's `.comment`
+  changed from Ubuntu `13.3.0-6ubuntu2~24.04.1` to `.2`, changing the build
+  ID as well. The DS recipe now owns a pinned Ubuntu image and signed
+  `20261211T000000Z` compiler snapshot, retaining the original `0361a61a`
+  hash. A relink with four LTO workers reproduced the original bytes, ruling
+  out CPU count. Subsequent preview attempts may reuse successful non-DS
+  payloads from runs `49011360555` and `49006422424` after comparing source
+  trees and checking current patch stamps; unrelated source changes force
+  a fresh build. This avoids repeating the already-proven large core builds.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero
