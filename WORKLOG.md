@@ -578,6 +578,12 @@ sandbox with the dev headers the home machine lacked).
   container. Both original binary SHA pins remain unchanged. The Git
   ownership failure and its corrected `v3.4.1` result were reproduced;
   hosted compilation will verify both final binaries.
+  Run `49011360555` proves the PCSX snapshot fix against its unchanged
+  binary pins. DSperate now reports `v3.4.1`, but another byte difference
+  remains (`4f3ae012` versus `0361a61a`); all four runtime checks pass.
+  Added a manual diagnostic mode that saves its binary, LTO build objects,
+  generated version files and toolchain metadata for direct comparison.
+  Normal preview builds retain the original hash gate and publication path.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero

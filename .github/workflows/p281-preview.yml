@@ -4,15 +4,17 @@ name: P281 preview
 
 on:
   workflow_dispatch:
-  push:
-    branches: [zyperbox/p281-foundation]
-    paths: [.github/workflows/p281-preview.yml]
+    inputs:
+      diagnose_ds:
+        description: Build only DSperate and save its binary and build metadata
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: p281-preview
+  group: p281-preview-${{ inputs.diagnose_ds && 'diagnostic' || 'image' }}
   cancel-in-progress: false
 
 defaults:
@@ -20,8 +22,53 @@ defaults:
     shell: bash
 
 jobs:
+  diagnose-ds:
+    if: github.repository == 'josepilas/ZyperBox' && github.ref == 'refs/heads/zyperbox/p281-foundation' && inputs.diagnose_ds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build and check DSperate
+        id: build
+        continue-on-error: true
+        run: SRC="$RUNNER_TEMP/dsperate" sh mk/build-dsperate.sh 2>&1 | tee "$RUNNER_TEMP/dsperate.log"
+      - name: Collect reproducibility evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ds-evidence"
+          cp "$RUNNER_TEMP/dsperate.log" "$RUNNER_TEMP/ds-evidence/"
+          src="$RUNNER_TEMP/dsperate"
+          cp "$src/build/dsperate_libretro.so" "$RUNNER_TEMP/ds-evidence/"
+          tar -C "$src" -cf "$RUNNER_TEMP/ds-evidence/build.tar" build
+          cp "$src/Dockerfile" "$RUNNER_TEMP/ds-evidence/"
+          find "$src" -type f \( -name 'version.cpp' -o -name 'CMakeCache.txt' -o -name 'flags.make' -o -name 'link.txt' \) \
+            -exec cp --parents '{}' "$RUNNER_TEMP/ds-evidence/" \;
+          git -C "$src/DSperate" describe --tags --always > "$RUNNER_TEMP/ds-evidence/git-version.txt"
+          git -C "$src/DSperate" status --porcelain --untracked-files=no >> "$RUNNER_TEMP/ds-evidence/git-version.txt"
+          git -C "$src/DSperate" rev-parse HEAD >> "$RUNNER_TEMP/ds-evidence/git-version.txt"
+          nproc > "$RUNNER_TEMP/ds-evidence/cpus.txt"
+          taskset -pc $$ >> "$RUNNER_TEMP/ds-evidence/cpus.txt"
+          docker run --rm dsperate-lr-cross sh -c \
+            'aarch64-linux-gnu-g++ --version; aarch64-linux-gnu-ld --version; cmake --version; dpkg-query -W' \
+            > "$RUNNER_TEMP/ds-evidence/toolchain.txt"
+          sha256sum "$RUNNER_TEMP/ds-evidence/dsperate_libretro.so"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dsperate-reproducibility
+          path: ${{ runner.temp }}/ds-evidence
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Keep the diagnostic result visible
+        if: steps.build.outcome != 'success'
+        run: exit 1
+
   vendor:
-    if: github.repository == 'josepilas/ZyperBox' && github.ref == 'refs/heads/zyperbox/p281-foundation'
+    if: github.repository == 'josepilas/ZyperBox' && github.ref == 'refs/heads/zyperbox/p281-foundation' && !inputs.diagnose_ds
     name: Vendor / ${{ matrix.component }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
