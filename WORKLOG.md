@@ -567,6 +567,17 @@ sandbox with the dev headers the home machine lacked).
   and xz-compress the card, and publish only the requested unstable tag.
   No box has been tested; completion and artifact checks will be recorded
   here before this session closes.
+  The first hosted run (`49006422424`, `b933936`) exposed two reproducibility
+  faults: PCSX-ReARMed's pinned GCC 12.3 `.3` conflicted with `.4` support
+  packages preferred by Jammy's live security repository, and DSperate's
+  root container could not read Git metadata from runner-owned checkouts,
+  producing an empty version string and a different binary. PCSX now uses
+  Ubuntu's signed `20261211T000000Z` snapshot for the complete toolchain;
+  only a CA certificate bundle comes from its separate bootstrap stage.
+  DSperate trusts just `/w` and `/w/DSperate` inside the disposable build
+  container. Both original binary SHA pins remain unchanged. The Git
+  ownership failure and its corrected `v3.4.1` result were reproduced;
+  hosted compilation will verify both final binaries.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero

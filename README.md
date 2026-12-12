@@ -60,6 +60,10 @@ the two boards, the bootloader and the questions a tester answers.
 
 Docker is required: plastron builds in a container.
 
+The [P281 preview workflow](https://github.com/josepilas/ZyperBox/actions/workflows/p281-preview.yml)
+builds the pinned emulator cores and their data, runs the two targets below,
+and checks the assembled card before publishing the unstable preview.
+
 ```sh
 make -C plastron p281-bootloader   # once: U-Boot and Amlogic's FIP
 make -C plastron p281              # the card: plastron/out/p281-sdcard.img
@@ -70,8 +74,9 @@ FIP format with LibreELEC's `amlogic-boot-fip` (pinned and hash-checked). **The
 FIP repo is Amlogic confidential under an SLA and forbids redistribution
 without written permission.** Build it for your own testing if Amlogic's terms
 allow you to; do not publish the FIP, the bootloader or a card image that
-contains it. [`LICENSING.md`](LICENSING.md) has the details and the routes
-that avoid it.
+contains it without authorization. The maintainer explicitly authorized
+`v0.1.0-p281-preview` with the FIP embedded for initial testing;
+[`LICENSING.md`](LICENSING.md) records that decision and the component notices.
 
 Write `plastron/out/p281-sdcard.img` to a card at sector 0, then start the box
 from it. With its stock eMMC loader in place, the box looks for another system

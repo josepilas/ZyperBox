@@ -203,6 +203,12 @@ docker image inspect $IMAGE >/dev/null 2>&1 ||
 
 docker run --rm --platform $PLAT -e DSPERATE_TUNE= -v "$SRC:/w" -w /w $IMAGE sh -c '
 set -e
+# The bind mount belongs to the caller, while this container runs as root.
+# Allow these two checkouts so CMake can read their Git version metadata:
+# otherwise Git rejects the ownership and the wrapper silently embeds an
+# empty library version, changing the pinned core despite identical code.
+git config --global --add safe.directory /w
+git config --global --add safe.directory /w/DSperate
 ./build.sh /w/build | grep -v "^\["
 so=/w/build/dsperate_libretro.so
 [ "$(aarch64-linux-gnu-nm -D -u $so | grep -v " w " | grep -vc @)" = 0 ] \
