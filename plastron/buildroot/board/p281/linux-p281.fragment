@@ -4,8 +4,11 @@
 # the MMC controllers, the internal Ethernet PHY, the SDIO bus the Wi-Fi
 # chips sit on, the AO UART, IR, the watchdog); these lines hold the ones a
 # card boots from and the parts the generic defconfig builds as modules.
-# Untried on a box: the first test card's log says what was missing
-# (docs/devices/p281.md, "A test card"). scripts/build.sh merges this in
+# The first MXQ test reached init but could not mount its games partition;
+# its extracted kernel config also left display, network and sound modular.
+# There is no early device-module loader. Keep their parent options built in
+# too: Kconfig caps a requested y at m when its dependency is modular.
+# scripts/build.sh merges this in
 # (the kernel's merge_config.sh) and says if a line here did not hold.
 
 # The root: squashfs with LZ4 (genimage.cfg, boot-prelude.cmd)
@@ -14,6 +17,7 @@ CONFIG_SQUASHFS_LZ4=y
 CONFIG_LZ4_DECOMPRESS=y
 # The games partition, and the boot partition's FAT
 CONFIG_EXT4_FS=y
+CONFIG_EXFAT_FS=y
 CONFIG_VFAT_FS=y
 CONFIG_NLS_CODEPAGE_437=y
 CONFIG_NLS_ISO8859_1=y
@@ -25,10 +29,15 @@ CONFIG_MMC_MESON_GX=y
 CONFIG_PHY_MESON_GXL_USB2=y
 CONFIG_USB_DWC2=y
 CONFIG_USB_DWC2_HOST=y
+CONFIG_DRM=y
 CONFIG_DRM_MESON=y
 CONFIG_DRM_MESON_DW_HDMI=y
+CONFIG_DRM_LIMA=y
+CONFIG_STMMAC_ETH=y
+CONFIG_STMMAC_PLATFORM=y
 CONFIG_DWMAC_MESON=y
 CONFIG_MESON_GXL_PHY=y
+CONFIG_MDIO_BUS_MUX_MESON_GXL=y
 CONFIG_SERIAL_MESON=y
 CONFIG_SERIAL_MESON_CONSOLE=y
 
@@ -37,6 +46,7 @@ CONFIG_SERIAL_MESON_CONSOLE=y
 # reading them through evdev
 CONFIG_USB_HID=y
 CONFIG_INPUT_EVDEV=y
+CONFIG_INPUT_JOYSTICK=y
 CONFIG_JOYSTICK_XPAD=y
 CONFIG_USB_STORAGE=y
 
@@ -44,7 +54,9 @@ CONFIG_USB_STORAGE=y
 # boxes' own SDIO chips (SSV6051P, SSV6501P, RTL8189E/FS) have no mainline
 # driver (docs/devices/p281.md, "Wi-Fi"); a USB adapter works, and an
 # AP6330 module (brcmfmac) answers on the SDIO bus where a unit has one
+CONFIG_RFKILL=y
 CONFIG_CFG80211=y
+CONFIG_MAC80211=y
 CONFIG_BRCMFMAC=y
 CONFIG_BRCMFMAC_SDIO=y
 CONFIG_RTL8XXXU=y
@@ -54,12 +66,20 @@ CONFIG_RTL8XXXU=y
 # the P282's to add, from its own stock tree (docs/devices/p281.md, "The
 # two boards"); the driver is here so the tree only needs the node
 CONFIG_MTD_NAND_MESON=y
-CONFIG_MTD_NAND_RAW=y
+CONFIG_MTD_RAW_NAND=y
 
 # Sound: the AIU card of the shared P281 base (HDMI and SPDIF;
 # meson-gx-p23x-q20x.dtsi), with its HDMI codec
-CONFIG_SND_SOC_MESON_AIU=y
+CONFIG_SOUND=y
+CONFIG_SND=y
+CONFIG_SND_SOC=y
+CONFIG_SND_MESON_AIU=y
+CONFIG_SND_MESON_GX_SOUND_CARD=y
+CONFIG_SND_SOC_MESON_T9015=y
+CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y
+CONFIG_SND_SOC_SPDIF=y
 CONFIG_SND_SOC_HDMI_CODEC=y
+CONFIG_DRM_DW_HDMI_I2S_AUDIO=y
 
 # The GXL watchdog (the GXBB one; GXL uses the same), so a start that stops
 # anywhere resets, and plastron's hwdog can pet it from init

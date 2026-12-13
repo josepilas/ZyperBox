@@ -618,6 +618,27 @@ sandbox with the dev headers the home machine lacked).
   missing-kernel/missing-DTB stops. Shell syntax, `check-plastron-flavors`
   and `check-devicegen` also pass. A successful launcher/HDMI start remains
   unproven.
+  The kernel fragment now includes exFAT and the built-in DRM/Lima,
+  Ethernet, gamepad and audio dependency chains. Corrected the invalid
+  `MTD_NAND_RAW` and `SND_SOC_MESON_AIU` names to `MTD_RAW_NAND` and
+  `SND_MESON_AIU`. The DT's internal Ethernet PHY also needs the Meson GXL
+  MDIO mux built in. A fresh arm64 defconfig/fragment/olddefconfig from
+  kernel.org 7.1.2 (tarball SHA256
+  `37198c93727be247c9fb5309bb86cd5e496c61e5322cd8c4eca9476bb0b5883f`)
+  resolves all 48 fragment assignments exactly. exFAT's default UTF-8 path
+  uses the built-in NLS helpers directly, so no guessed charset module
+  setting was added.
+  `check-p281-kernel.py` verifies every fragment assignment against the
+  shipped Image's embedded IKCONFIG before card assembly. It rejects the
+  old preview's missing/modular drivers and passes the fresh generated
+  configuration. The workflow permits only the reviewed kernel selector
+  changes when restoring compiled state, and uses Buildroot's
+  `linux-reconfigure`: its Kconfig rule regenerates the kernel config and
+  Kbuild rebuilds affected objects, then normal `make p281` regenerates the
+  root filesystem and card. Unrelated architecture/system changes still
+  reject reuse. The corrected image will be built without automatic
+  publication while the physical UI test is pending; `v0.1.0-p281-preview`
+  stays immutable and the corrective tag is `v0.1.1-p281-preview`.
 
 - **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
   Run `49048151503` compiled the complete launcher and generated a 374.08 MB

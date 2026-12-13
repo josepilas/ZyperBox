@@ -13,6 +13,8 @@ set -eu
 BOARD_DIR=$(dirname "$0")
 BOOTLOADER=${P281_BOOTLOADER:-/work/p281-bootloader/u-boot-p281.bin}
 RAW_UBOOT=${P281_RAW_UBOOT:-/work/p281-bootloader/u-boot.bin}
+python3 "$BR2_EXTERNAL_PX2_PATH/../scripts/check-p281-kernel.py" \
+	"$BINARIES_DIR/Image" "$BOARD_DIR/linux-p281.fragment"
 
 if [ ! -f "$BOOTLOADER" ]; then
 	echo "post-image: no $BOOTLOADER: make p281-bootloader first. The" \

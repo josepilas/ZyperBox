@@ -1,10 +1,21 @@
 # The first P281 test card. Keep the normal installer/release workflow out
-# of this preview: it has no installer row and has not run on a real box.
+# of this preview: it has no installer row and has not booted successfully on a real box.
 name: P281 preview
 
 on:
   workflow_dispatch:
     inputs:
+      preview_tag:
+        description: Version to publish after the image passes its checks
+        type: choice
+        options:
+          - v0.1.1-p281-preview
+          - v0.1.0-p281-preview
+        default: v0.1.1-p281-preview
+      publish_preview:
+        description: Publish the checked image as an unstable pre-release
+        type: boolean
+        default: true
       diagnose_ds:
         description: Build only DSperate and save its binary and build metadata
         type: boolean
@@ -126,7 +137,8 @@ jobs:
             # affected compiler recipe for its own component, and compare
             # every shared core input for all components.
             paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c'
-              ':(exclude)src/device/p281.c' ':(exclude)README.md'
+              ':(exclude)src/device/p281.c' ':(exclude)sd/p281/device.sh'
+              ':(exclude)docs/devices/p281.md' ':(exclude)README.md'
               ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
             if [ "$COMPONENT" != dsperate ]; then
               paths+=(':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile')
@@ -218,43 +230,85 @@ jobs:
           previous_sha=$(cat "$cache/source-commit")
           [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --depth=1 origin "$previous_sha"
-          # Resume only identical inputs or the known Mesa/kernel/splash/path
-          # repairs. Compare every other configuration line before extraction.
+          # Resume only identical inputs, known package repairs, or P281
+          # assembly changes. U-Boot is rebuilt separately on every run.
+          # Compare every other configuration line before extraction.
           if ! git diff --quiet "$previous_sha" HEAD -- . \
+            ':(exclude)plastron/Makefile' \
             ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
             ':(exclude)plastron/buildroot/configs/p281_defconfig' \
             ':(exclude)plastron/buildroot/board/p281/p281.config' \
+            ':(exclude)plastron/buildroot/board/p281/aml_autoscript.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/boot-prelude.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/boot-slots.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
+            ':(exclude)plastron/buildroot/board/p281/linux-p281.fragment' \
+            ':(exclude)plastron/buildroot/board/p281/p281-boot.txt' \
             ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
+            ':(exclude)plastron/buildroot/board/p281/u-boot/p281.config' \
             ':(exclude)plastron/buildroot/package/splash/splash.mk' \
             ':(exclude)plastron/buildroot/package/splash/p281' \
             ':(exclude)plastron/scripts/make-splash-frames.py' \
+            ':(exclude)plastron/scripts/prepare-p281-boot.sh' \
+            ':(exclude)plastron/scripts/check-p281-kernel.py' \
             ':(exclude)tools/bootslow-check.c' \
-            ':(exclude)src/device/p281.c' \
-            ':(exclude)README.md' ':(exclude)WORKLOG.md' \
+            ':(exclude)src/device/p281.c' ':(exclude)sd/p281/device.sh' \
+            ':(exclude)docs/devices/p281.md' ':(exclude)README.md' ':(exclude)WORKLOG.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
           compatible=$(python3 - "$previous_sha" <<'PY'
-          import pathlib, subprocess, sys
+          import pathlib, re, subprocess, sys
           allowed = {
               "plastron/buildroot/configs/p281_defconfig": (
                   "BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
                   "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG="),
               "plastron/buildroot/board/p281/p281.config": (
                   "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES="),
+              "plastron/buildroot/board/p281/linux-p281.fragment": (
+                  "CONFIG_EXFAT_FS=", "CONFIG_DRM=", "CONFIG_DRM_LIMA=",
+                  "CONFIG_STMMAC_ETH=", "CONFIG_STMMAC_PLATFORM=", "CONFIG_INPUT_JOYSTICK=",
+                  "CONFIG_MDIO_BUS_MUX_MESON_GXL=",
+                  "CONFIG_RFKILL=", "CONFIG_MAC80211=", "CONFIG_MTD_RAW_NAND=", "CONFIG_MTD_NAND_RAW=",
+                  "CONFIG_SOUND=", "CONFIG_SND=", "CONFIG_SND_SOC=", "CONFIG_SND_MESON_AIU=",
+                  "CONFIG_SND_SOC_MESON_AIU=", "CONFIG_SND_MESON_GX_SOUND_CARD=",
+                  "CONFIG_SND_SOC_MESON_T9015=", "CONFIG_SND_SOC_SIMPLE_AMPLIFIER=",
+                  "CONFIG_SND_SOC_SPDIF=", "CONFIG_DRM_DW_HDMI_I2S_AUDIO="),
           }
           def remaining(text, selectors):
-              lines = (line.strip() for line in text.splitlines())
-              return [line for line in lines if line and not line.startswith(selectors)
-                      and (not line.startswith("#") or line.startswith("# BR2_"))]
+              permitted = {selector.removesuffix("=") for selector in selectors}
+              result = []
+              for line in map(str.strip, text.splitlines()):
+                  disabled = re.fullmatch(r"# ((?:BR2_|CONFIG_)[A-Za-z0-9_]+) is not set", line)
+                  assignment = re.fullmatch(r"((?:BR2_|CONFIG_)[A-Za-z0-9_]+)=(.*)", line)
+                  if disabled:
+                      symbol, value = disabled.group(1), "n"
+                  elif assignment:
+                      symbol, value = assignment.groups()
+                  elif not line or line.startswith("#"):
+                      continue
+                  else:
+                      result.append(line)
+                      continue
+                  if symbol not in permitted:
+                      result.append(f"{symbol}={value}")
+              return result
           compatible = True
           for path, selectors in allowed.items():
               old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{path}"], text=True)
               current = pathlib.Path(path).read_text()
               compatible &= remaining(old, selectors) == remaining(current, selectors)
-          # The post-image repair changes only Git's executable bit.
-          post_image = "plastron/buildroot/board/p281/post-image.sh"
-          old_blob = subprocess.check_output(["git", "rev-parse", f"{sys.argv[1]}:{post_image}"], text=True)
-          new_blob = subprocess.check_output(["git", "hash-object", post_image], text=True)
-          compatible &= old_blob.strip() == new_blob.strip()
+          # Only the bootloader target may change in this shared Makefile.
+          def without_bootloader_target(text):
+              text, count = re.subn(r"(?m)^p281-bootloader:[^\n]*\n(?:\t[^\n]*(?:\n|$))*", "", text, count=1)
+              if count != 1:
+                  raise SystemExit("Cannot identify the P281 bootloader target")
+              return text
+          makefile = "plastron/Makefile"
+          old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{makefile}"], text=True)
+          current = pathlib.Path(makefile).read_text()
+          compatible &= without_bootloader_target(old) == without_bootloader_target(current)
+          # post-image.sh now deliberately changes the FAT assembly. Its
+          # old mode-only blob guard would reject safe package-cache reuse;
+          # the current script regenerates and verifies the card every run.
           print("yes" if compatible else "no")
           PY
           )
@@ -269,13 +323,17 @@ jobs:
           fi
           if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/configs/p281_defconfig; then
             clean+=(linux-dirclean)
+          elif ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/linux-p281.fragment; then
+            # Buildroot's kconfig-package target merges the fragments again,
+            # rebuilds and installs Linux, retaining unchanged Kbuild objects.
+            clean+=(linux-reconfigure)
           fi
           if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/p281.config \
             plastron/buildroot/package/splash/splash.mk plastron/buildroot/package/splash/p281 \
             plastron/scripts/make-splash-frames.py; then
             clean+=(splash-dirclean)
           fi
-          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c; then
+          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c sd/p281/device.sh; then
             clean+=(zyperos-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
@@ -319,10 +377,10 @@ jobs:
         if: steps.resume.outputs.restored == 'true' && steps.resume.outputs.clean_targets != ''
         env:
           CLEAN_TARGETS: ${{ steps.resume.outputs.clean_targets }}
-        run: make -C plastron p281 P281_TARGET="$CLEAN_TARGETS"
+        run: make -C plastron p281 P281_TARGET="$CLEAN_TARGETS" 2>&1 | tee "$RUNNER_TEMP/p281-reconfigure.log"
       - name: Build the P281 image
         run: make -C plastron p281 2>&1 | tee "$RUNNER_TEMP/p281-image.log"
-      - name: Verify the embedded FIP, compress and check the image
+      - name: Verify the FIP and factory entry, compress and check the image
         run: |
           docker run --rm -v plastron-work:/work:ro plastron-builder \
             /work/output-p281/host/bin/unsquashfs -ll /work/output-p281/images/rootfs.squashfs \
@@ -346,6 +404,17 @@ jobs:
                   raise SystemExit("The image does not contain the built FIP at offset 512")
           print(f"Verified {len(bootloader)} FIP bytes at card offset 512")
           PY
+          # Read the files from the final card's 16 MiB FAT partition, not
+          # just the staging directory, and compare the raw BL33 to its build.
+          docker run --rm -v plastron-work:/work:ro -v "$PWD/plastron/out:/card:ro" plastron-builder sh -eu -c '
+            images=/work/output-p281/images
+            cmp /work/p281-bootloader/u-boot.bin "$images/u-boot.ext"
+            for file in aml_autoscript s905_autoscript u-boot.ext; do
+              /work/output-p281/host/bin/mcopy -n -o -i /card/p281-sdcard.img@@16777216 "::$file" "/tmp/$file"
+              cmp "$images/$file" "/tmp/$file"
+            done
+            echo "Verified the factory entry scripts and source-built raw U-Boot in the card FAT"
+          '
           xz -T0 -6 -k plastron/out/p281-sdcard.img
           xz --test plastron/out/p281-sdcard.img.xz
           cd plastron/out
@@ -386,6 +455,7 @@ jobs:
 
   publish:
     name: Publish unstable preview
+    if: github.repository == 'josepilas/ZyperBox' && github.ref == 'refs/heads/zyperbox/p281-foundation' && inputs.publish_preview
     needs: image
     runs-on: ubuntu-24.04
     permissions:
@@ -394,7 +464,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BUILD_SHA: ${{ github.sha }}
-      TAG: v0.1.0-p281-preview
+      TAG: ${{ inputs.preview_tag }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -403,6 +473,10 @@ jobs:
       - name: Publish the tested artifact as a pre-release
         working-directory: release
         run: |
+          case "$TAG" in
+            v0.1.1-p281-preview|v0.1.0-p281-preview) ;;
+            *) echo "Unsupported P281 preview tag: $TAG" >&2; exit 1 ;;
+          esac
           sha256sum --check p281-sdcard.img.xz.sha256
           xz --test p281-sdcard.img.xz
           printf '%s\n' 'Initial preview for testing on the X96 Mini / P281.' > "$RUNNER_TEMP/p281-notes.md"
@@ -410,7 +484,7 @@ jobs:
           # Never move an existing tag to a different build. A failed
           # publication can resume the draft from this exact workflow SHA.
           existing_tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" \
-            --jq '.[] | select(.ref == "refs/tags/v0.1.0-p281-preview") | [.object.type, .object.sha] | @tsv')
+            --jq ".[] | select(.ref == \"refs/tags/$TAG\") | [.object.type, .object.sha] | @tsv")
           if [ -n "$existing_tag" ]; then
             read -r object_type object_sha <<< "$existing_tag"
             test "$object_type" = commit && test "$object_sha" = "$BUILD_SHA" || {
@@ -419,7 +493,7 @@ jobs:
             }
           fi
           release_id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | select(.tag_name == "v0.1.0-p281-preview") | .id')
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           if [ -n "$release_id" ]; then
             test "$(gh api "repos/$GH_REPO/releases/$release_id" --jq .draft)" = true || {
               echo "$TAG is already published; refusing to replace its image" >&2
