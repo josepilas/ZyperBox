@@ -639,6 +639,11 @@ sandbox with the dev headers the home machine lacked).
   reject reuse. The corrected image will be built without automatic
   publication while the physical UI test is pending; `v0.1.0-p281-preview`
   stays immutable and the corrective tag is `v0.1.1-p281-preview`.
+  [Run 49126250257](https://github.com/josepilas/ZyperBox/actions/runs/49126250257)
+  is building source `35e72ca` with vendor reuse from the successful initial
+  run and `publish_preview=false`. The next local action is to copy its
+  checked kernel/boot files onto the existing card and retry the MXQ;
+  its partition table and existing games partition can be preserved.
 
 - **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
   Run `49048151503` compiled the complete launcher and generated a 374.08 MB
