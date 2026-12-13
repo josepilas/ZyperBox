@@ -12,6 +12,7 @@
 set -eu
 BOARD_DIR=$(dirname "$0")
 BOOTLOADER=${P281_BOOTLOADER:-/work/p281-bootloader/u-boot-p281.bin}
+RAW_UBOOT=${P281_RAW_UBOOT:-/work/p281-bootloader/u-boot.bin}
 
 if [ ! -f "$BOOTLOADER" ]; then
 	echo "post-image: no $BOOTLOADER: make p281-bootloader first. The" \
@@ -22,6 +23,15 @@ if [ ! -f "$BOOTLOADER" ]; then
 fi
 cp "$BOOTLOADER" "$BINARIES_DIR/"
 cp "$BOARD_DIR/p281-boot.txt" "$BINARIES_DIR/"
+# The factory loader on internal flash runs before the card's FIP. Its
+# recovery entry must chainload raw mainline U-Boot before boot.scr works.
+sh "$BR2_EXTERNAL_PX2_PATH/../scripts/prepare-p281-boot.sh" \
+	"$HOST_DIR/bin/mkimage" "$RAW_UBOOT" "$BINARIES_DIR"
 # boot.scr (with the P281's own tail, board/p281/boot-slots.cmd),
 # bootstate.txt, genimage, and root B as partition 4
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR" "$BOARD_DIR/boot-slots.cmd"
+for file in aml_autoscript s905_autoscript u-boot.ext; do
+	"$HOST_DIR/bin/mcopy" -n -o -i "$BINARIES_DIR/boot.vfat" "::$file" "$BINARIES_DIR/$file.check"
+	cmp "$BINARIES_DIR/$file" "$BINARIES_DIR/$file.check"
+	rm "$BINARIES_DIR/$file.check"
+done

@@ -12,14 +12,13 @@
 # boots a P282, so the P281 is the default.
 setenv kernel_addr_r 0x08080000
 setenv fdt_addr_r 0x08008000
-# The card the box starts: the SD card behind the eMMC on a GXL box, which
-# is what the community's P281 trees run on these boards (Armbian's
-# uEnv.ini on an X96 mini names mmcblk1). Untried on a box: the first
-# start's log says which device the card is, and p281-boot.txt's zy_root
-# overrides this without a rebuild.
-setenv zy_root /dev/mmcblk1p
+# The kernel's P281/P282 tree aliases mmc0 to the SD controller at
+# d0072000 and mmc1 to the internal eMMC controller at d0074000. These are
+# Linux aliases, not the factory U-Boot's controller numbers. A NAND box
+# may have no mmcblk1 at all. Keep the override for a tester's own tree.
+setenv zy_root /dev/mmcblk0p
 setenv zy_board p281
-setenv zy_dtb meson-gxl-s905w-p281.dtb
+setenv zy_dtb
 # The serial console (the AO UART, ttyAML0 at 115200) is the first cards'
 # way in: docs/devices/p281.md, "The serial console". console=tty0 beside
 # it, so the HDMI display shows the kernel's words too. panic=10, so a
@@ -39,6 +38,10 @@ if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /p281-boot.txt;
 fi
 # zy_board=p282 picks the P282's tree, unless the tester named a tree of
 # their own (zy_dtb), which wins either way
-if test "${zy_board}" = "p282"; then
-	setenv zy_dtb meson-gxl-s905w-p282-zyperos.dtb
+if test -z "${zy_dtb}"; then
+	if test "${zy_board}" = "p282"; then
+		setenv zy_dtb meson-gxl-s905w-p282-zyperos.dtb
+	else
+		setenv zy_dtb meson-gxl-s905w-p281.dtb
+	fi
 fi

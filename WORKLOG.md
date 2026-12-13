@@ -40,7 +40,7 @@ everywhere, and already used as retro consoles.
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | preview card built and published; P281/P282 hardware validation pending | [v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview) |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | repaired MXQ/P282 card boots Linux and init; missing exFAT and modular display dependencies block setup/UI; kernel repair in progress | session 11; [initial preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
@@ -412,12 +412,18 @@ The first card is available as the unstable
 [v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview).
 Session 10 built it with `make -C plastron p281-bootloader` and
 `make -C plastron p281`, verified the embedded FIP and card structure,
-and published `p281-sdcard.img.xz`. No P281 or P282 hardware test has
-been performed. Verify and decompress the download, write a test SD
-card, boot a box and bring the log back. The boot script supports the
-stock loader's `boot.scr` path; the FIP at the card's second sector
-is intended for a box whose eMMC was wiped. Both paths still need
-hardware validation. The serial console is the eye: the P281's four
+and published `p281-sdcard.img.xz`. The first MXQ Pro 4K 5G/P282
+attempt reached Android recovery; session 11 corrects the missing
+factory-loader entry and the SD root selection. The second attempt
+booted Linux and init, as the card's setup log proves, but setup could
+not mount exFAT and copy the launcher. HDMI/Lima were also left as
+modules without an early loader. The kernel repair is in progress.
+The factory loader needs `aml_autoscript`
+to start raw mainline U-Boot (`u-boot.ext`) before `boot.scr`; the FIP
+at the card's second sector is intended for a box whose internal
+loader was wiped. The stock-loader path has now reached Linux on the
+reported MXQ; the direct card FIP path remains untested.
+The serial console is the eye: the P281's four
 pads, the P282's none (`docs/devices/p281.md` has the pins).
 
 What the card must answer, in order:
@@ -553,6 +559,65 @@ sandbox with the dev headers the home machine lacked).
 | everything on a real box | **not run** | - |
 
 ## Session log
+
+- **2026-12-13** (session 11, MXQ/P282 boot repair): the maintainer's box
+  is an MXQ Pro 4K 5G, reported as `gxl_p282_1g` and compatible with
+  `gxl_p281_1g`. Holding its hidden AV reset button with the initial
+  preview reached Android recovery. Inspected the written card at `D:`:
+  `P281BOOT`, FAT, disk 1, offset 16 MiB, length 64 MiB; kernel and both
+  mainline DTBs were present under `a/`, but no Amlogic entry autoscript
+  existed. Backed up its boot files before changes. No Linux boot log or
+  launcher success was reported.
+  Proven protocol mismatch: the
+  [factory P281 recovery source](https://android.googlesource.com/platform/external/u-boot/+/refs/heads/android-tv-9.0.0_r1/board/amlogic/configs/gxl_p281_v1.h)
+  loads `aml_autoscript` from SD `mmc 0` before Android recovery; it does
+  not discover a distro `boot.scr` by itself. The card now includes a
+  source-built entry as `aml_autoscript` and `s905_autoscript`, and raw
+  mainline BL33 as `u-boot.ext`. It loads at the ELF's linked entry
+  `0x01000000`; this is not the FIP. Factory `go` directly calls the entry
+  without cleanup, so the script disables data/MMU and instruction caches
+  to meet mainline ARMv8 startup's contract. There is no `saveenv`, reset
+  loop or internal-flash write.
+  A second proven error was the SD root: both actual card DTBs alias
+  `mmc0` to SD controller `mmc@72000` and `mmc1` to internal eMMC
+  `mmc@74000`. Linux uses those aliases for `mmcblk` names; the old
+  `/dev/mmcblk1p2` pointed away from the SD card. The default and device
+  fallback now use `/dev/mmcblk0p`; slot A remains partition 2, B 4.
+  The P212 U-Boot config also disabled `setexpr`, which the shared A/B
+  script requires. Enabled it and rebuilt pinned U-Boot v2025.10; fresh
+  Kconfig checks confirm all 12 required command/features. Explicit
+  `zy_dtb` now wins over `zy_board`, as documented, and failed kernel/DTB
+  loads no longer fall through to `booti` with stale memory.
+  Prepared and copied five boot files to the existing card, selected
+  `zy_board=p282`, verified every copied SHA256, and flushed the volume's
+  write cache. The kernel, both DTBs and root filesystem were preserved.
+  The raw `u-boot.ext` is 735888 bytes, SHA256
+  `5ba67247b7018f50aebd5cff1cbf3c441d1e73995c66e7ded2cf5184c6f4fe99`.
+  Both script containers pass `mkimage -l`. The mainline DTBs already
+  supplied with the kernel are used directly; vendor `gxl_*.dtb` files
+  and a cosmetic `dtb.img` rename do not implement the missing entry path.
+  The second physical retry showed a frozen Android logo with visual
+  artifacts. Reading the card afterward proves that the chainload worked:
+  Linux 7.1.2 mounted `/dev/mmcblk0p2`, ran init on the P282 tree with all
+  four CPUs and 911 MB reported RAM, detected the USB mini keyboard, and
+  created the exFAT games partition 3. `zyperos-setup.txt` records setup
+  failing at 4.23 seconds because the launcher could not be copied; the
+  games partition remained empty.
+  Extracted the actual kernel's embedded IKCONFIG from `D:/a/Image`.
+  `CONFIG_EXFAT_FS` is disabled, so datapart can format the partition but
+  cannot mount it; the next init action's `mkdir` then hits the read-only
+  root. `CONFIG_DRM`, Meson HDMI and Lima are modules, as are several
+  network/audio parent dependencies, despite the fragment's requested
+  built-ins. There is no early module loader. This explains why the
+  factory framebuffer remains and the launcher does not start; it is not
+  evidence of a failed FIP or missing DTB. Repairing the built-in dependency
+  chains and validating fresh Kconfig is the next action.
+  Seven exact boot-script cases passed using U-Boot v2025.10's real old
+  hush parser and FAT driver: default A, P282 A, explicit DTB override,
+  slot B, third-failed-trial rollback with saved-state readback, and
+  missing-kernel/missing-DTB stops. Shell syntax, `check-plastron-flavors`
+  and `check-devicegen` also pass. A successful launcher/HDMI start remains
+  unproven.
 
 - **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
   Run `49048151503` compiled the complete launcher and generated a 374.08 MB
@@ -800,8 +865,10 @@ sandbox with the dev headers the home machine lacked).
 
 ## Open questions
 
-- Which mmc device the card is on a box (the boot script guesses
-  `mmcblk1`, overridable; the first log answers).
+- **Answered for the supplied trees:** the SD controller is explicitly
+  aliased to `mmc0`, so Linux names the SD disk `mmcblk0`. Session 11
+  corrected the old `mmcblk1` guess. Hardware initialization still needs
+  the retry's log; a tester using a different tree can override `zy_root`.
 - Which Wi-Fi module and storage each tester's board really carries
   (`docs/devices/p281.md`, "What to ask a tester").
 - Whether the P212's `acs.bin` starts every RAM bin, or a unit's own is
@@ -830,13 +897,13 @@ sandbox with the dev headers the home machine lacked).
 
 ## What is next, in order
 
-1. Download `p281-sdcard.img.xz` from
-   [v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview),
-   verify its SHA256 against session 10, decompress it and write the first
-   test SD card. The image already includes the FIP bootloader.
+1. Finish the session-11 kernel dependency repair, rebuild the card, and
+   retry the MXQ Pro 4K 5G/P282 until setup and the launcher work. Linux
+   and init already started through the corrected stock-loader path.
+   The original `v0.1.0-p281-preview` needs both repairs.
 2. Boot the card on a P281 box; bring the serial log and the
    `device_log` back; fill the hardware tables in
-   `docs/devices/p281.md`; strike the first three open questions.
+   `docs/devices/p281.md`; resolve the remaining hardware questions.
 3. The same on a P282 box; land the NAND node and the Wi-Fi facts.
 4. Phase 6's driver decision, Phase 7's board pick, and only then
    Phase 8's release gates.

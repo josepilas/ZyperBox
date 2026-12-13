@@ -22,13 +22,12 @@ HAS_ZYHOME=1       # MENU+START held: zyhome reads its MENU from src/device/p281
 # while the box powers off - the wall is the wall
 
 # The boot partition, read-only: the card's first partition. Which mmc
-# device the card is is the first start's own question (boot-prelude.cmd
-# guesses mmcblk1, the SD card behind the eMMC): this reads the partition
-# the kernel named on its line, as the boot script's zy_root says it
+# device the card is follows the supplied tree's mmc0 SD alias: this reads
+# the partition the kernel named on its line, as the boot script's zy_root says it
 # (board/p281/boot-prelude.cmd, p281-boot.txt overrides it)
 device_boot_mount() {
 	root=$(cat /proc/cmdline 2> /dev/null | tr ' ' '\n' | sed -n 's/^root=//p' | head -1)
-	[ -n "$root" ] || root=/dev/mmcblk1p1
+	[ -n "$root" ] || root=/dev/mmcblk0p1
 	part=$(echo "$root" | sed 's/[0-9]*$//')1
 	mkdir -p /tmp/zyperos-boot &&
 		mount -t vfat -o ro,noatime,nosuid,nodev "$part" /tmp/zyperos-boot 2> /dev/null &&

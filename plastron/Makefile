@@ -184,7 +184,9 @@ p281-bootloader: builder volume
 		$(BASE_IMAGE) sh /src/scripts/pack-p281-bootloader.sh
 	mkdir -p out/p281-bootloader
 	docker run --rm -v $(VOLUME):/work -v $(CURDIR)/out/p281-bootloader:/out --user root $(IMAGE) \
-		sh -c 'cp /work/p281-bootloader/u-boot-p281.bin /work/p281-bootloader/u-boot.bin.usb.bl2 /work/p281-bootloader/u-boot.bin.usb.tpl /out/ && chown $(shell id -u):$(shell id -g) /out/u-boot-p281.bin /out/u-boot.bin.usb.bl2 /out/u-boot.bin.usb.tpl'
+		sh -c 'cp /work/p281-bootloader/u-boot-p281.bin /work/p281-bootloader/u-boot.bin.usb.bl2 /work/p281-bootloader/u-boot.bin.usb.tpl /out/ && \
+		cp /work/p281-bootloader/u-boot.bin /out/u-boot.ext && \
+		chown $(shell id -u):$(shell id -g) /out/u-boot-p281.bin /out/u-boot.bin.usb.bl2 /out/u-boot.bin.usb.tpl /out/u-boot.ext'
 	@ls -l out/p281-bootloader
 
 # The TrimUI Brick's kernel and the modules it loads: Allwinner's Linux 4.9

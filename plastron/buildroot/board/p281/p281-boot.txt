@@ -15,11 +15,10 @@
 # P282's own from this partition, or another one put beside them):
 #zy_dtb=meson-gxl-s905w-p281.dtb
 #
-# The card the box starts from. The script's guess is /dev/mmcblk1p (the SD
-# card behind the eMMC); if the first start stops at "Waiting for root
-# device", read the card's own name from the serial console's log lines
-# about mmc and write it here, p included:
-#zy_root=/dev/mmcblk1p
+# The card the box starts from. The supplied device trees explicitly alias
+# the SD controller to mmc0, so the default is /dev/mmcblk0p. Override this
+# only when using a different tree with different MMC aliases, p included:
+#zy_root=/dev/mmcblk0p
 #
 # The kernel's line, for debugging (the serial console is ttyAML0 at
 # 115200, board/p281's UART pads; docs/devices/p281.md, "The serial
