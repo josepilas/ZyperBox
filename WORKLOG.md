@@ -598,6 +598,10 @@ sandbox with the dev headers the home machine lacked).
   confirms that GXL's manual-switch warning does not refuse the request:
   the device-mode log precedes regulator/PHY changes, so it proves entry
   into that path but not by itself a completed physical port transition.
+  A Git mode audit caught Windows' path-only commit recording the new
+  post-build hook as `100644` despite its staged executable bit. Corrected
+  the committed mode to `100755` before starting the image build; Buildroot
+  executes this hook directly.
 
 - **2026-12-13** (session 11, MXQ/P282 boot repair): the maintainer's box
   is an MXQ Pro 4K 5G, reported as `gxl_p282_1g` and compatible with
