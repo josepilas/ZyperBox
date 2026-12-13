@@ -224,6 +224,7 @@ jobs:
             ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
             ':(exclude)plastron/buildroot/configs/p281_defconfig' \
             ':(exclude)plastron/buildroot/board/p281/p281.config' \
+            ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
             ':(exclude)plastron/buildroot/package/splash/splash.mk' \
             ':(exclude)plastron/buildroot/package/splash/p281' \
             ':(exclude)plastron/scripts/make-splash-frames.py' \
@@ -249,6 +250,11 @@ jobs:
               old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{path}"], text=True)
               current = pathlib.Path(path).read_text()
               compatible &= remaining(old, selectors) == remaining(current, selectors)
+          # The post-image repair changes only Git's executable bit.
+          post_image = "plastron/buildroot/board/p281/post-image.sh"
+          old_blob = subprocess.check_output(["git", "rev-parse", f"{sys.argv[1]}:{post_image}"], text=True)
+          new_blob = subprocess.check_output(["git", "hash-object", post_image], text=True)
+          compatible &= old_blob.strip() == new_blob.strip()
           print("yes" if compatible else "no")
           PY
           )

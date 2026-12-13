@@ -549,6 +549,18 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
+  Run `49048151503` compiled the complete launcher and generated a 374.08 MB
+  LZ4 SquashFS, within the 512 MB system slot. Assembly then failed because
+  Buildroot directly executes `BR2_ROOTFS_POST_IMAGE_SCRIPT`, but P281's
+  `post-image.sh` was tracked as `100644`. It now has executable mode
+  `100755`, like the other boards' post-image scripts; its contents are
+  unchanged. The P281 invocation and overlay audit found no other missing
+  executable mode: the bootloader scripts are called through `sh`, the
+  device script is sourced, and payload assembly sets its launcher mode.
+  Cache restore permits this mode-only repair after checking the script's
+  blob hash; compiled packages and the root filesystem remain reusable.
+
 - **2026-12-12** (session 9, preview build in progress): resumed from
   `da8906f` and the AMTEST checkout. The host now has 34 GB free; WSL's
   Docker data and the previous bootloader survived. The core inventory is
