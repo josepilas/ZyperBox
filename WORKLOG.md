@@ -657,6 +657,13 @@ sandbox with the dev headers the home machine lacked).
   full image also carries the updated device-script fallback. The raw
   mainline U-Boot and DTB hashes match the first repair. The maintainer has
   been asked to try this kernel; setup and the Home screen are still pending.
+  Staged `v0.1.1-p281-preview` as a draft pre-release (release ID
+  `480769270`, target the exact `35e72ca` build). Its uploaded
+  `p281-sdcard.img.xz` asset (`876220396`) is 345409744 bytes and GitHub's
+  SHA256 matches `101bdf2b...9aef279` above. Notes are one sentence:
+  "Initial preview for testing on the MXQ Pro 4K 5G / P282 and X96 Mini / P281."
+  It remains unpublished while the third physical test result is pending;
+  no published tag or asset was replaced.
 
 - **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
   Run `49048151503` compiled the complete launcher and generated a 374.08 MB
