@@ -40,7 +40,7 @@ everywhere, and already used as retro consoles.
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | repaired MXQ/P282 card boots Linux and init; missing exFAT and modular display dependencies block setup/UI; kernel repair in progress | session 11; [initial preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview) |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 Linux/init boot proven; corrected kernel and card built and checked, third physical UI test pending | session 11; [corrective build](https://github.com/josepilas/ZyperBox/actions/runs/49126250257) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
@@ -417,7 +417,8 @@ attempt reached Android recovery; session 11 corrects the missing
 factory-loader entry and the SD root selection. The second attempt
 booted Linux and init, as the card's setup log proves, but setup could
 not mount exFAT and copy the launcher. HDMI/Lima were also left as
-modules without an early loader. The kernel repair is in progress.
+modules without an early loader. The corrected kernel has now been built,
+verified and copied to the card; the third physical UI test is pending.
 The factory loader needs `aml_autoscript`
 to start raw mainline U-Boot (`u-boot.ext`) before `boot.scr`; the FIP
 at the card's second sector is intended for a box whose internal
@@ -640,10 +641,22 @@ sandbox with the dev headers the home machine lacked).
   publication while the physical UI test is pending; `v0.1.0-p281-preview`
   stays immutable and the corrective tag is `v0.1.1-p281-preview`.
   [Run 49126250257](https://github.com/josepilas/ZyperBox/actions/runs/49126250257)
-  is building source `35e72ca` with vendor reuse from the successful initial
-  run and `publish_preview=false`. The next local action is to copy its
-  checked kernel/boot files onto the existing card and retry the MXQ;
-  its partition table and existing games partition can be preserved.
+  succeeded from source `35e72ca845980d6302c89e63403cb1c6649b8e67`, with
+  vendor reuse from the initial run and `publish_preview=false`. Both make
+  targets, all 48 compiled Image settings, the exact embedded FIP and the
+  factory-entry files read back from the final FAT passed. The root
+  SquashFS is 371.95 MiB in its 512 MiB slot. Downloaded artifact checksum:
+  `101bdf2bcf332b9f2263b6f8613385d85bc4863307a9b46eaf12de42b9aef279`
+  for `p281-sdcard.img.xz` (345409744 bytes); decompression also verified
+  the xz stream. The replacement Image is 46524928 bytes, SHA256
+  `8706b10f2d6a9e6b2c3c5709b5f4663198de6bd47108d0f0e58aa431d4847014`.
+  Copied that kernel, both DTBs and four boot-entry files onto `D:`,
+  verified every copied hash and flushed its write cache. Kept the existing
+  P282 settings, boot state, partition table and games partition. This
+  card still has the initial preview's root filesystem/payload; the new
+  full image also carries the updated device-script fallback. The raw
+  mainline U-Boot and DTB hashes match the first repair. The maintainer has
+  been asked to try this kernel; setup and the Home screen are still pending.
 
 - **2026-12-13** (session 10, preview assembly): resumed from `1327998`.
   Run `49048151503` compiled the complete launcher and generated a 374.08 MB
@@ -923,8 +936,8 @@ sandbox with the dev headers the home machine lacked).
 
 ## What is next, in order
 
-1. Finish the session-11 kernel dependency repair, rebuild the card, and
-   retry the MXQ Pro 4K 5G/P282 until setup and the launcher work. Linux
+1. Test the session-11 corrected kernel on the MXQ Pro 4K 5G/P282 until
+   setup and the launcher work. Linux
    and init already started through the corrected stock-loader path.
    The original `v0.1.0-p281-preview` needs both repairs.
 2. Boot the card on a P281 box; bring the serial log and the
