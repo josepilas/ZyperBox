@@ -125,7 +125,8 @@ jobs:
             # Image recipes do not build the vendored cores. Compare each
             # affected compiler recipe for its own component, and compare
             # every shared core input for all components.
-            paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c' ':(exclude)README.md'
+            paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c'
+              ':(exclude)src/device/p281.c' ':(exclude)README.md'
               ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
             if [ "$COMPONENT" != dsperate ]; then
               paths+=(':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile')
@@ -217,7 +218,7 @@ jobs:
           previous_sha=$(cat "$cache/source-commit")
           [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --depth=1 origin "$previous_sha"
-          # Resume only identical inputs or the known Mesa/kernel/splash
+          # Resume only identical inputs or the known Mesa/kernel/splash/path
           # repairs. Compare every other configuration line before extraction.
           if ! git diff --quiet "$previous_sha" HEAD -- . \
             ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
@@ -227,6 +228,7 @@ jobs:
             ':(exclude)plastron/buildroot/package/splash/p281' \
             ':(exclude)plastron/scripts/make-splash-frames.py' \
             ':(exclude)tools/bootslow-check.c' \
+            ':(exclude)src/device/p281.c' \
             ':(exclude)README.md' ':(exclude)WORKLOG.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
           compatible=$(python3 - "$previous_sha" <<'PY'
@@ -266,6 +268,9 @@ jobs:
             plastron/buildroot/package/splash/splash.mk plastron/buildroot/package/splash/p281 \
             plastron/scripts/make-splash-frames.py; then
             clean+=(splash-dirclean)
+          fi
+          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c; then
+            clean+=(zyperos-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"

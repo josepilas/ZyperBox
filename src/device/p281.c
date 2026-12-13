@@ -51,6 +51,16 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+/* The card mount and payload layout are plastron's datapart and launch.sh
+ * contract; device.sh keeps this box's settings in .userdata/p281. */
+const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
+const char *P_CARD = "/mnt/SDCARD";
+const char *P_ROMS = "/mnt/SDCARD/Roms";
+const char *P_USERDATA = "/mnt/SDCARD/.userdata/p281";
+const char *P_SHARED = "/mnt/SDCARD/.userdata/shared";
+const char *P_WEB = "/mnt/SDCARD/ZyperOS/res/web";
+const char *P_FONT = "/mnt/SDCARD/ZyperOS/menu.ttf";
+
 /* ---- the display ------------------------------------------------------------ */
 
 static SDL_Window   *win;

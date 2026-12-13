@@ -635,6 +635,16 @@ sandbox with the dev headers the home machine lacked).
   64 sets using the new P281 pack. Shared runtime C code is unchanged.
   Cache restore permits only these splash asset selections after comparing
   the remaining board configuration, and cleans splash before continuing.
+  Run `49046933401` installed the complete splash pack, then reached the
+  launcher's final link. The P281 backend lacked all seven `P_*` storage
+  globals declared in `platform.h`. They now follow the actual common mount
+  and launch scripts: card `/mnt/SDCARD`, payload `ZyperOS`, ROMs `Roms`,
+  device settings `.userdata/p281`, shared settings `.userdata/shared`,
+  web assets `ZyperOS/res/web` and font `ZyperOS/menu.ttf`. The actual backend
+  object exports every path once, a linked C probe verifies the strings
+  against the startup scripts, and `check-platform-hooks` passes all 190
+  hooks across four backends. Cache restore cleans the launcher package
+  whenever this backend changes; vendor core inputs remain unchanged.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero
