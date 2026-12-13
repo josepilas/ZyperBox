@@ -125,7 +125,7 @@ jobs:
             # Image recipes do not build the vendored cores. Compare each
             # affected compiler recipe for its own component, and compare
             # every shared core input for all components.
-            paths=(. ':(exclude)plastron' ':(exclude)README.md'
+            paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c' ':(exclude)README.md'
               ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
             if [ "$COMPONENT" != dsperate ]; then
               paths+=(':(exclude)mk/build-dsperate.sh' ':(exclude)mk/dsperate.Dockerfile')
@@ -217,23 +217,37 @@ jobs:
           previous_sha=$(cat "$cache/source-commit")
           [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --depth=1 origin "$previous_sha"
-          # Resume only identical inputs or the known Mesa/kernel-selector
-          # repairs. Compare every other defconfig line before extraction.
+          # Resume only identical inputs or the known Mesa/kernel/splash
+          # repairs. Compare every other configuration line before extraction.
           if ! git diff --quiet "$previous_sha" HEAD -- . \
             ':(exclude)plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk' \
             ':(exclude)plastron/buildroot/configs/p281_defconfig' \
+            ':(exclude)plastron/buildroot/board/p281/p281.config' \
+            ':(exclude)plastron/buildroot/package/splash/splash.mk' \
+            ':(exclude)plastron/buildroot/package/splash/p281' \
+            ':(exclude)plastron/scripts/make-splash-frames.py' \
+            ':(exclude)tools/bootslow-check.c' \
             ':(exclude)README.md' ':(exclude)WORKLOG.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
           compatible=$(python3 - "$previous_sha" <<'PY'
           import pathlib, subprocess, sys
-          path = "plastron/buildroot/configs/p281_defconfig"
-          old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{path}"], text=True)
-          current = pathlib.Path(path).read_text()
-          selectors = ("BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
-                       "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=")
-          def remaining(text):
-              return [line for line in text.splitlines() if not line.startswith(selectors)]
-          print("yes" if remaining(old) == remaining(current) else "no")
+          allowed = {
+              "plastron/buildroot/configs/p281_defconfig": (
+                  "BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
+                  "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG="),
+              "plastron/buildroot/board/p281/p281.config": (
+                  "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES="),
+          }
+          def remaining(text, selectors):
+              lines = (line.strip() for line in text.splitlines())
+              return [line for line in lines if line and not line.startswith(selectors)
+                      and (not line.startswith("#") or line.startswith("# BR2_"))]
+          compatible = True
+          for path, selectors in allowed.items():
+              old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{path}"], text=True)
+              current = pathlib.Path(path).read_text()
+              compatible &= remaining(old, selectors) == remaining(current, selectors)
+          print("yes" if compatible else "no")
           PY
           )
           if [ "$compatible" != yes ]; then echo 'Different toolchain/system configuration; starting clean'; exit 0; fi
@@ -247,6 +261,11 @@ jobs:
           fi
           if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/configs/p281_defconfig; then
             clean+=(linux-dirclean)
+          fi
+          if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/p281.config \
+            plastron/buildroot/package/splash/splash.mk plastron/buildroot/package/splash/p281 \
+            plastron/scripts/make-splash-frames.py; then
+            clean+=(splash-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"

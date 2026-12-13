@@ -619,6 +619,22 @@ sandbox with the dev headers the home machine lacked).
   exactly this selector correction after comparing every other defconfig
   line, and cleans Linux before resuming. Changes to any other toolchain
   or system configuration still require a clean output.
+  Run `49041269819` restored that cache and built Linux and the P281 Diatom.
+  Splash installation exposed the next incomplete port: Smart Pro has no
+  DRM first-start pictures, its animation is `TSPZ` while the DRM reader
+  requires `TSPY`, and the DRM installer did not honor the documented empty
+  light-animation setting. The P281 now has its own complete DRM asset pack:
+  the Smart Pro's exact pixels in a looping `TSPY` container, the matching
+  Pixel animation's loop cadence, and eight first-start language packs at
+  1280x720. `make-splash-frames.py --p281` generates the pack with a source
+  hash manifest; `--p281-check` verifies reproduction. Every one of the 180
+  animation frames and the loop return match their source pixels; all picture
+  rectangles and progress bars fit. The generic light-file install follows
+  its configuration as the framebuffer installer already did. P281, Pixel 2,
+  R36S and Smart Pro install branches pass, and `check-bootslow` passes all
+  64 sets using the new P281 pack. Shared runtime C code is unchanged.
+  Cache restore permits only these splash asset selections after comparing
+  the remaining board configuration, and cleans splash before continuing.
 
 - **2026-12-11** (session 8): the preview build, moved into the WSL, and
   a disk fault found on the way. The build host's C: had reached zero

@@ -102,6 +102,14 @@ animation as a 1368-unit canvas would draw it. ZyperOS's genboot.py
 --smartpro draws its frames at that 960x720 already (build/boot-frames-
 smartpro), so Zyper's pixel cells stay whole: the scale does nothing to them.
 
+--p281 makes p281/'s DRM assets from the existing Smart Pro animation and
+R36S landscape first-start pictures. The animation keeps every encoded band
+and restores the matching Pixel animation's loop metadata and return band.
+The first-start pictures use the same 960x720 canvas centered on 1280x720.
+No video is decoded. Pillow is needed for the first-start scaling.
+--p281-check regenerates these files in memory and checks their SOURCES
+manifest and contents against the files in the tree.
+
 The Brick's (--brick) is "TSPZ" instead, for splash-fb.c: the same header and
 offsets, then per frame only the band of rows that changed from the frame
 before (frame 0 whole), as u16 first row, u16 rows, u32 length, and that
@@ -133,6 +141,9 @@ def main():
         return
     if args and args[0] == "--r36s-check":
         r36s_check()
+        return
+    if args and args[0] in ("--p281", "--p281-check"):
+        p281_drm(check=args[0] == "--p281-check")
         return
     brick = "--brick" in args
     smartpro = "--smartpro" in args
@@ -446,6 +457,116 @@ def r36s_check():
         sys.exit("check-splash-r36s: the R36S's boot pictures are stale against the Pixel 2's;"
                  " run python3 plastron/scripts/make-splash-frames.py --r36s")
     print("check-splash-r36s: the R36S's %d boot pictures are the Pixel 2's of now" % (2 + len(r36s_first_starts())))
+
+
+def p281_animation():
+    """Keep Smart Pro's bands, adding the original animation's DRM loop."""
+    data = open(os.path.join(PACKAGE, "smartpro", "frames.bin"), "rb").read()
+    magic, w, h, count, fps = struct.unpack_from("<4s4H", data)
+    pixel = open(os.path.join(PACKAGE, "frames.bin"), "rb").read()
+    pmagic, _pw, _ph, pcount, pfps, loop, _pad = struct.unpack_from("<4s6H", pixel)
+    if (magic, w, h) != (b"TSPZ", 1280, 720) or pmagic != b"TSPY" or \
+            (count, fps) != (pcount, pfps) or not 0 < loop < count:
+        sys.exit("p281: Smart Pro and Pixel animation sizes/cadence do not match")
+    offsets = struct.unpack_from("<%dI" % count, data, 12)
+    if offsets[0] != 12 + 4 * count:
+        sys.exit("p281: unexpected Smart Pro frame table")
+    # Decode one working frame, retaining only the loop's first picture.
+    # Keeping all 180 full HDMI frames would cost more than 600 MB.
+    pixels = bytearray(w * h * 4)
+    loop_pixels = None
+    for n, at in enumerate(offsets):
+        first, rows, length = struct.unpack_from("<HHI", data, at)
+        end = offsets[n + 1] if n + 1 < count else len(data)
+        if first + rows > h or at + 8 + length != end:
+            sys.exit("p281: invalid Smart Pro frame band %d" % n)
+        if rows:
+            raw = undo_sub(zlib.decompress(data[at + 8:end]), w * 4)
+            if len(raw) != rows * w * 4:
+                sys.exit("p281: invalid Smart Pro decoded band size")
+            pixels[first * w * 4:(first + rows) * w * 4] = raw
+        if n == loop:
+            loop_pixels = bytes(pixels)
+    back = band(loop_pixels, pixels, w, h)
+    header = struct.pack("<4s6H", b"TSPY", w, h, count, fps, loop, 0)
+    # Four extra header bytes and one extra offset move every old band by 8.
+    table = struct.pack("<%dI" % (count + 1),
+                        *(at + 8 for at in offsets), len(data) + 8)
+    return header + table + data[offsets[0]:] + back
+
+
+def p281_first_start(path):
+    """The R36S's 640x480 line and bar on a centered 960x720 canvas."""
+    from PIL import Image, ImageChops
+
+    x, y, w, h, pics = read_first(path)
+    bx0, bx1, by0, by1 = read_first.bar
+    if len(pics) != 3 or x + w > 640 or y + h > 480:
+        sys.exit("p281: invalid landscape first-start picture")
+    ground = tuple(reversed(pics[0][:3]))
+    scaled = []
+    bounds = []
+    for raw in pics:
+        if len(raw) != w * h * 4:
+            sys.exit("p281: invalid first-start pixel count")
+        full = Image.new("RGB", (640, 480), ground)
+        full.paste(Image.frombytes("RGB", (w, h), raw, "raw", "BGRX"), (x, y))
+        target = Image.new("RGB", (1280, 720), ground)
+        target.paste(full.resize((960, 720), Image.Resampling.LANCZOS), (160, 0))
+        bounds.append(ImageChops.difference(target, Image.new("RGB", target.size, ground)).getbbox())
+        scaled.append(target)
+    x0 = min(b[0] for b in bounds)
+    y0 = min(b[1] for b in bounds)
+    x1 = max(b[2] for b in bounds)
+    y1 = max(b[3] for b in bounds)
+    original_bar = (x + bx0, x + bx1, y + by0, y + by1)
+    if any(v * 3 % 2 for v in original_bar):
+        sys.exit("p281: the first-start bar does not scale to whole pixels")
+    bar = (original_bar[0] * 3 // 2 + 160 - x0,
+           original_bar[1] * 3 // 2 + 160 - x0,
+           original_bar[2] * 3 // 2 - y0,
+           original_bar[3] * 3 // 2 - y0)
+    if not (0 <= bar[0] < bar[1] <= x1 - x0 and 0 <= bar[2] < bar[3] <= y1 - y0):
+        sys.exit("p281: the first-start bar is outside its picture")
+    out = bytearray(struct.pack("<4s10H", b"TSPC", x0, y0, x1 - x0, y1 - y0, *bar, 3, 0))
+    for picture in scaled:
+        raw = bytearray(picture.crop((x0, y0, x1, y1)).tobytes("raw", "BGRX"))
+        raw[3::4] = b"\0" * (len(raw) // 4)
+        compressed = zlib.compress(raw, 9)
+        out += struct.pack("<I", len(compressed)) + compressed
+    return bytes(out)
+
+
+def p281_drm(check=False):
+    """The P281's complete DRM pack, and the hashes of all its inputs."""
+    import hashlib
+
+    names = [n for n in r36s_first_starts() if not n.startswith("first-start-light")]
+    inputs = ["smartpro/frames.bin", "frames.bin"] + ["r36s/" + n for n in names]
+    expected = {"frames.bin": p281_animation()}
+    expected.update((n, p281_first_start(os.path.join(PACKAGE, "r36s", n))) for n in names)
+    lines = ["# Generated by scripts/make-splash-frames.py --p281; do not edit.",
+             "# Input files under package/splash:"]
+    for name in inputs:
+        raw = open(os.path.join(PACKAGE, name), "rb").read()
+        lines.append("%s  %s" % (hashlib.sha256(raw).hexdigest(), name))
+    lines.append("# Generated DRM animation and first-start files:")
+    for name, raw in sorted(expected.items()):
+        lines.append("%s  p281/%s" % (hashlib.sha256(raw).hexdigest(), name))
+    expected["SOURCES"] = ("\n".join(lines) + "\n").encode()
+    out_dir = os.path.join(PACKAGE, "p281")
+    if check:
+        actual = set(os.listdir(out_dir)) if os.path.isdir(out_dir) else set()
+        if actual != set(expected) or any(open(os.path.join(out_dir, n), "rb").read() != raw
+                                          for n, raw in expected.items()):
+            sys.exit("check-splash-p281: stale DRM assets; run scripts/make-splash-frames.py --p281")
+        print("check-splash-p281: every DRM asset and source hash matches its generator")
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+        for name, raw in expected.items():
+            with open(os.path.join(out_dir, name), "wb") as f:
+                f.write(raw)
+        print("p281: wrote DRM loop, %d first-start languages and SOURCES" % len(names))
 
 
 def write_bands(out_path, frames, w, h, fps, loop=None):

@@ -115,7 +115,7 @@ static const handheld HANDHELDS[] = {
 	/* The P281's: the Smart Pro's 1280x720 animation, the HDMI mode's size,
 	 * and no light set (board/p281/p281.config): one theme whatever the
 	 * choice, splash.c's fallback for a size with no light frames */
-	{ "p281", "p281", PKG "smartpro/frames.bin", "smartpro", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "p281", "p281", PKG "p281/frames.bin", "smartpro", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	/* The R36S's: the Pixel 2's turned back to its 640x480 landscape panel
 	 * (make-splash-frames.py --r36s), with the Pixel 2's lines (splash.mk's
 	 * SPLASH_SLOW = px2), in both themes */
