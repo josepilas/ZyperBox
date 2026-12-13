@@ -39,8 +39,8 @@ everywhere, and already used as retro consoles.
 | 1 | Repository inspection: ZyperOS's structure, build (plastron, flavors, Buildroot), platform model (the `plat_*` hooks, the profile), the porting path | done | the summary below |
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
-| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 Linux/init boot proven; corrected kernel and card built and checked, third physical UI test pending | session 11; [corrective build](https://github.com/josepilas/ZyperBox/actions/runs/49126250257) |
+| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | host checks green; launcher renders on MXQ/P282; USB/controller bring-up continues | this branch, sessions 11-12 |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 launcher boot confirmed; RK707 USB host/hot-plug corrections in progress; P281 unit still untested | sessions 11-12; [corrective build](https://github.com/josepilas/ZyperBox/actions/runs/49126250257) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
@@ -418,7 +418,8 @@ factory-loader entry and the SD root selection. The second attempt
 booted Linux and init, as the card's setup log proves, but setup could
 not mount exFAT and copy the launcher. HDMI/Lima were also left as
 modules without an early loader. The corrected kernel has now been built,
-verified and copied to the card; the third physical UI test is pending.
+verified and copied to the card. The third test booted the launcher UI;
+session 12 addresses USB/controller discovery on that running system.
 The factory loader needs `aml_autoscript`
 to start raw mainline U-Boot (`u-boot.ext`) before `boot.scr`; the FIP
 at the card's second sector is intended for a box whose internal
@@ -560,6 +561,37 @@ sandbox with the dev headers the home machine lacked).
 | everything on a real box | **not run** | - |
 
 ## Session log
+
+- **2026-12-13** (session 12, first UI boot and controller): the maintainer
+  confirms that the corrected card finally boots. Its returned games
+  partition contains the installed payload and launcher log: copying
+  completed at 76.71 seconds, Lima and Meson HDMI initialized, and SDL
+  rendered through `opengles2`/`KMSDRM` at 1280x720. The first-start
+  language screen appeared. Audio output and game execution are not yet
+  tested; Diatom logged `no connected panel` and still needs investigation.
+  The controller initially described as Xbox/XInput is a **Rii RK707**,
+  with its 2.4 GHz USB receiver. Windows first identified its keyboard
+  mode as `1997:2535` (`mini keyboard`); after switching modes it identified
+  as Xbox 360 for Windows, `045e:028e`. That is wired-Xbox-360 protocol
+  emulation over the RK707's wireless link, not Microsoft's 360 wireless
+  receiver protocol. The kernel already has xpad built in.
+  Two proven port defects explain why changing/connecting gamepad mode
+  after startup fails. The inherited Pixel 2 `S40usbgadget` writes
+  `device` to USB role switches; the MXQ log records `switching to Device
+  Mode` at 77.07 seconds, immediately after the initial copy. P281's
+  host-only ports must not run that gadget startup. Its own post-build
+  hook and inittab now remove the inherited gadget and handheld-only
+  role/gauge/jack services, retaining the shared boot/watchdog/shutdown
+  order. Fresh/stale P281 staging tests and a Pixel 2 control pass.
+  Separately, the P281 backend only scanned input at startup or loss of
+  an already open pad. No pad at startup meant no later discovery, and
+  the backend never supplied evdev axis ranges to the shared input
+  engine. Event-driven device discovery and axis initialization are being
+  implemented. The actual `045e:028e` protocol also uses hat axes and
+  analog triggers, which need translation for this profile's key inputs.
+  The already staged `v0.1.1-p281-preview` stays a draft while these
+  corrections are completed and tested. The original published preview
+  remains untouched.
 
 - **2026-12-13** (session 11, MXQ/P282 boot repair): the maintainer's box
   is an MXQ Pro 4K 5G, reported as `gxl_p282_1g` and compatible with
