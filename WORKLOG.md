@@ -40,10 +40,10 @@ everywhere, and already used as retro consoles.
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | in the tree, parts 1-19 done; every host check green, `check-platform-hooks` included (session 6); nothing run on a box | this branch, the section below |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | preview build resumed in session 9; no hardware test yet | `make -C plastron p281` |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | preview card built and published; P281/P282 hardware validation pending | [v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
-| 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | supported release still waits; the maintainer authorized the unstable `v0.1.0-p281-preview` test card separately | porting.md steps 8 to 10; LICENSING.md |
+| 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
 
 ## Phase 1, in short (what the investigation found)
 
@@ -406,17 +406,19 @@ and the defaults linking whole. Every check the phase map names is
 green and the phase is closed on the host. What it never had is a
 box: the first test card is what proves the device, which is Phase 5.
 
-## Phase 5 - the first test cards (next)
+## Phase 5 - the first test cards (hardware testing next)
 
-Build the card, boot a box, bring the log back. The bootloader recipe
-is proven end-to-end (session 6); on the Docker host, `make
-p281-bootloader` keeps the built `u-boot-p281.bin` in the build
-volume, then `make p281` into `out/p281-sdcard.img`, and the image
-goes to a card. A box with the stock loader still on its
-eMMC boots it through the stock loader's `boot.scr`; a box whose
-eMMC was wiped takes the FIP at the card's second sector. The serial
-console is the eye: the P281's four pads, the P282's none
-(`docs/devices/p281.md` has the pins).
+The first card is available as the unstable
+[v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview).
+Session 10 built it with `make -C plastron p281-bootloader` and
+`make -C plastron p281`, verified the embedded FIP and card structure,
+and published `p281-sdcard.img.xz`. No P281 or P282 hardware test has
+been performed. Verify and decompress the download, write a test SD
+card, boot a box and bring the log back. The boot script supports the
+stock loader's `boot.scr` path; the FIP at the card's second sector
+is intended for a box whose eMMC was wiped. Both paths still need
+hardware validation. The serial console is the eye: the P281's four
+pads, the P282's none (`docs/devices/p281.md` has the pins).
 
 What the card must answer, in order:
 
@@ -504,8 +506,10 @@ order: a distributable card (one of the three FIP routes - the
 stock loader's `boot.scr`, written permission from Amlogic, or open
 signing tools with the user's own blobs), the branding pass (NOTICE
 7(e): boot animation, About, themes and site carry ZyperBox's own
-name and art, never upstream's), and the release checklist. Until
-then the project ships source and a build recipe, not a binary.
+name and art, never upstream's), and the release checklist. The
+maintainer separately authorized the unstable `v0.1.0-p281-preview`
+card, including its FIP, for initial testing. That preview is now
+published; the installer, site and supported-release gates remain open.
 
 ## The hardware, as known now
 
@@ -544,6 +548,7 @@ sandbox with the dev headers the home machine lacked).
 | `check-tour-shots` | passes every handheld in both themes | part 19 |
 | `check-platform-hooks` | passes: 190 hooks marked (27 required, 55 optional with a default, 108 shared); the four platform files (brick, p281, pixel2, r36s) define every required one; the required stubs and the defaults link whole | session 6 |
 | the bootloader build | recipe proven end-to-end (session 6, a second environment): U-Boot v2025.10 built clean, the pinned SHAs verified, the FIP pack wrapped it; the artifacts stay out of the tree (the FIP's license) | session 6 |
+| the complete preview card | passes: both make targets, 374.08 MiB SquashFS within the 512 MiB slot, FAT boot files and slot layout, MBR signature, exact 983040-byte FIP at offset 512, no developer SSH authorized key, xz integrity and publication checksum | session 10; [run 49063778899](https://github.com/josepilas/ZyperBox/actions/runs/49063778899) |
 | the Wi-Fi driver builds | all three candidate out-of-tree drivers (SSV6051, RTL8189ES, RTL8189FS 1.0.4) compile and link clean against kernel.org 7.1.2, arm64, in session 7's sandbox - a one-off measurement, not a check target, and no radio was in the room | session 7 |
 | everything on a real box | **not run** | - |
 
@@ -560,8 +565,27 @@ sandbox with the dev headers the home machine lacked).
   device script is sourced, and payload assembly sets its launcher mode.
   Cache restore permits this mode-only repair after checking the script's
   blob hash; compiled packages and the root filesystem remain reusable.
+  [Run 49063778899](https://github.com/josepilas/ZyperBox/actions/runs/49063778899)
+  succeeded from source `99c24165562b7949870ba405655122e41b4d975d` on
+  `zyperbox/p281-foundation`, using both requested make targets. The final
+  card is 1157627904 bytes; its FAT contains this build's `boot.scr`,
+  `a/Image`, both board DTBs, `bootstate.txt` and `p281-boot.txt`. Root B is
+  partition 4, and the 374.08 MiB LZ4 root filesystem fits the 512 MiB slot.
+  The workflow verified the MBR signature and exact 983040-byte FIP at
+  offset 512, confirmed the developer SSH authorized key was absent, and passed xz and
+  SHA256 checks before publication. The
+  [release](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview)
+  is published (`draft=false`, `prerelease=true`), titled
+  "ZyperBox P281 preview (unstable)", with only the requested note:
+  "Initial preview for testing on the X96 Mini / P281."
+  Its sole uploaded asset,
+  [p281-sdcard.img.xz](https://github.com/josepilas/ZyperBox/releases/download/v0.1.0-p281-preview/p281-sdcard.img.xz),
+  is 345794052 bytes. GitHub reports its SHA256 as
+  `7722a310de3aa2b98fc68fc6986ce1ac1509bef2c241b41680e21d66100310ae`.
+  The tag points to the exact built source above; the subsequent worklog
+  commit does not move it. No P281 or P282 hardware test has been performed.
 
-- **2026-12-12** (session 9, preview build in progress): resumed from
+- **2026-12-12** (session 9, preview build): resumed from
   `da8906f` and the AMTEST checkout. The host now has 34 GB free; WSL's
   Docker data and the previous bootloader survived. The core inventory is
   29 of 36: FreeJ2ME, both N64 cores, PPSSPP, ScummVM, TIC-80 and
@@ -577,8 +601,8 @@ sandbox with the dev headers the home machine lacked).
   build cores on native ARM runners (the existing x86 cross recipes keep
   their own runners), assemble with both requested make targets, validate
   and xz-compress the card, and publish only the requested unstable tag.
-  No box has been tested; completion and artifact checks will be recorded
-  here before this session closes.
+  No box had been tested; completion and artifact checks are recorded in
+  session 10 above.
   The first hosted run (`49006422424`, `b933936`) exposed two reproducibility
   faults: PCSX-ReARMed's pinned GCC 12.3 `.3` conflicted with `.4` support
   packages preferred by Jammy's live security repository, and DSperate's
@@ -806,9 +830,10 @@ sandbox with the dev headers the home machine lacked).
 
 ## What is next, in order
 
-1. On the Docker host (the WSL): `make p281-bootloader` (the recipe is
-   proven, session 6) and `make p281` into `out/p281-sdcard.img`;
-   write the first test card.
+1. Download `p281-sdcard.img.xz` from
+   [v0.1.0-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.0-p281-preview),
+   verify its SHA256 against session 10, decompress it and write the first
+   test SD card. The image already includes the FIP bootloader.
 2. Boot the card on a P281 box; bring the serial log and the
    `device_log` back; fill the hardware tables in
    `docs/devices/p281.md`; strike the first three open questions.
