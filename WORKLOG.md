@@ -592,6 +592,12 @@ sandbox with the dev headers the home machine lacked).
   The already staged `v0.1.1-p281-preview` stays a draft while these
   corrections are completed and tested. The original published preview
   remains untouched.
+  The P281-only host startup correction is committed separately from the
+  input work. Its post-build wrapper is executable (`100755`) and removes
+  the inherited gadget initializer after shared preparation. Source review
+  confirms that GXL's manual-switch warning does not refuse the request:
+  the device-mode log precedes regulator/PHY changes, so it proves entry
+  into that path but not by itself a completed physical port transition.
 
 - **2026-12-13** (session 11, MXQ/P282 boot repair): the maintainer's box
   is an MXQ Pro 4K 5G, reported as `gxl_p282_1g` and compatible with
