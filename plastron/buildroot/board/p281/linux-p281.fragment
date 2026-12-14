@@ -26,6 +26,12 @@ CONFIG_NLS_ISO8859_1=y
 # controllers (the SD card the box starts from, the eMMC beside it), the
 # SDIO bus the Wi-Fi chips sit on, the display, the network, the console
 CONFIG_MMC_MESON_GX=y
+# The SDIO power sequence consumes wifi32k, a PWM_E clock in the shared
+# P281/P282 tree. A modular PWM provider leaves Wi-Fi indefinitely deferred
+# before its SDIO ID can be read; this image has no automatic module loader.
+CONFIG_PWM=y
+CONFIG_PWM_MESON=y
+CONFIG_COMMON_CLK_PWM=y
 CONFIG_PHY_MESON_GXL_USB2=y
 CONFIG_USB_DWC2=y
 CONFIG_USB_DWC2_HOST=y

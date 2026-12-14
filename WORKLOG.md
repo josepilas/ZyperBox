@@ -40,7 +40,7 @@ everywhere, and already used as retro consoles.
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
 | 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | host checks green; launcher renders on MXQ/P282; controller corrections built and installed for retest | this branch, sessions 11-13 |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 launcher boot confirmed; RK707 retest pending; P281 unit still untested | sessions 11-13; [controller candidate](https://github.com/josepilas/ZyperBox/actions/runs/49210471776) (product checks passed; later cache step failed) |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 launcher and RK707 navigation confirmed; Home/menu and internal Wi-Fi bring-up continue; P281 unit untested | sessions 11-14; [full build/cache validation](https://github.com/josepilas/ZyperBox/actions/runs/49229891944) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
@@ -566,6 +566,45 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-14** (session 14, menu and Wi-Fi bring-up): the maintainer
+  confirms that the RK707 is detected and most controls work. Its
+  center/Home button does not open Config. The returned launcher log
+  proves late keyboard-to-XInput discovery, reported stick/hat/trigger
+  ranges and progress through the A/B/X/Y tutorial; it stops at MENU.
+  Raw button events were not enabled, so the Home button's emitted code
+  is not yet known. The independently started `zyhome` also exits before
+  a pad appears; that is a separate hot-plug defect in its emergency chord.
+  Wi-Fi never reaches SDIO enumeration: the setup log says
+  `sdio-pwrseq` waits for `wifi32k`, and that clock remains deferred.
+  The shipped Image's actual IKCONFIG has `CONFIG_PWM_MESON=m`, while
+  the upstream shared tree feeds wifi32k from PWM_E. There is no automatic
+  module loader. The P281 fragment now requires PWM, Meson PWM and the
+  PWM clock provider built in; the image checker will enforce all three.
+  The actual radio ID and its driver/firmware remain unproven until that
+  bus can start. A static optional `tools/p281-hw-probe.c` diagnostic
+  subscribes to kernel SDIO/input changes before loading the already
+  shipped `pwm_meson` module and records pad capabilities/key events and
+  relevant kernel messages without grabbing input. Native and ARM64
+  compilation pass with warnings treated as errors. This permits a
+  hardware identification test before the next full image build.
+  Fresh Linux 7.1.2 Kconfig merge/olddefconfig verifies all **51** requested
+  fragment settings; actionlint and diff checks pass. The updated kernel
+  has not yet been built or installed. The diagnostic ARM64 executable,
+  SHA256 `5fd077c63691179fa155ffc905a73571d8fdb748d7d52d4ecb1f4e154081aeee`,
+  is copied and verified on the data partition. Its temporary `device.sh`
+  launch hook and input-debug marker were installed after backing up the
+  original script in local `work/mxq-before-home-wifi-probe`; no root/boot
+  partition write was needed. The volume was flushed. The next test asks
+  for A, Home, Select and Start separately, then the card/logs back. Restore
+  that original script and remove the two diagnostic markers/executable
+  after collecting this test; keep the diagnostic logs. The regular
+  payload manifest was preserved.
+  The maintainer additionally requests menu actions for **Power off** and
+  **Restart to Android**. Both are in scope; implementation and tests are
+  pending. Stock Android and internal storage must remain intact. The
+  corrective preview remains a draft while these reported issues and
+  requested actions are completed.
+
 - **2026-12-14** (session 13, RK707 controller image): resumed the tested
   controller work. P281 now watches `/dev` and `/dev/input` with inotify,
   registering watches before its initial scan and reacting to node
@@ -652,11 +691,16 @@ sandbox with the dev headers the home machine lacked).
   found no blocker. Hosted-run disk usage still needs validation. The
   preflight compresses each archive an extra time to measure its size.
   [Run 49229891944](https://github.com/josepilas/ZyperBox/actions/runs/49229891944)
-  is validating the cache correction from
+  completed successfully, validating the cache correction from
   `43101f433f4eb1572612f669a8595a6c4c42ddbc`, with publication disabled and
   unchanged vendor payloads reused from run `49210471776`. This run does
   not replace the verified image already installed on the MXQ card or
   change the corrective release draft's source.
+  All fourteen vendor jobs, both make targets, product checks and the two
+  cache stages passed. The inner archive measured 6444424872 bytes with
+  90038026240 available; after source-volume release the outer archive
+  measured 6380705781 with 107207122944 available. Actions saved the new
+  `49229891944-1` checkpoint. Automatic publication was correctly skipped.
   A separate read-only diagnosis now proves Diatom's display selection
   defect: the returned log assigns Lima minor 0 and Meson HDMI minor 1,
   while P281 inherits Pixel 2's fixed `/dev/dri/card0` open. Lima is not
@@ -1092,12 +1136,13 @@ sandbox with the dev headers the home machine lacked).
 
 ## What is next, in order
 
-1. Test the session-13 controller candidate on the MXQ Pro 4K 5G/P282
-   with the RK707 in game/XInput mode, including D-pad, sticks, A/B and
-   reconnect/mode changes. Setup and launcher display already work.
-   Publish the corrected preview after the retest; investigate Diatom's
-   `no connected panel`, then verify gameplay and audio. Correct the
-   cache export's disk usage separately from the validated image.
+1. Collect session-14's Home-button/SDIO diagnostic test, finish the
+   RK707 menu mapping and actual Wi-Fi driver/firmware, and implement the
+   requested Power off and Restart to Android menu actions. Build and test
+   the integrated update, then publish the corrected preview. Launcher
+   display and most pad controls already pass; the cache correction also
+   passes hosted CI. Resolve Diatom's display/GLES2 issues before claiming
+   gameplay and audio.
 2. Boot the card on a P281 box; bring the serial log and the
    `device_log` back; fill the hardware tables in
    `docs/devices/p281.md`; resolve the remaining hardware questions.

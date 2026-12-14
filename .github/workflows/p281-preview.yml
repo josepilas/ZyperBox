@@ -257,6 +257,7 @@ jobs:
             ':(exclude)plastron/scripts/check-p281-kernel.py' \
             ':(exclude)tools/bootslow-check.c' \
             ':(exclude)tools/p281-input-check.c' \
+            ':(exclude)tools/p281-hw-probe.c' \
             ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h' \
             ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh' \
             ':(exclude)docs/devices/p281.md' ':(exclude)README.md' ':(exclude)WORKLOG.md' \
@@ -278,7 +279,8 @@ jobs:
                   "CONFIG_SOUND=", "CONFIG_SND=", "CONFIG_SND_SOC=", "CONFIG_SND_MESON_AIU=",
                   "CONFIG_SND_SOC_MESON_AIU=", "CONFIG_SND_MESON_GX_SOUND_CARD=",
                   "CONFIG_SND_SOC_MESON_T9015=", "CONFIG_SND_SOC_SIMPLE_AMPLIFIER=",
-                  "CONFIG_SND_SOC_SPDIF=", "CONFIG_DRM_DW_HDMI_I2S_AUDIO="),
+                  "CONFIG_SND_SOC_SPDIF=", "CONFIG_DRM_DW_HDMI_I2S_AUDIO=",
+                  "CONFIG_PWM=", "CONFIG_PWM_MESON=", "CONFIG_COMMON_CLK_PWM="),
           }
           def remaining(text, selectors):
               permitted = {selector.removesuffix("=") for selector in selectors}
