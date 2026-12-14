@@ -39,8 +39,8 @@ everywhere, and already used as retro consoles.
 | 1 | Repository inspection: ZyperOS's structure, build (plastron, flavors, Buildroot), platform model (the `plat_*` hooks, the profile), the porting path | done | the summary below |
 | 2 | The fork and the P281 board foundation: flavor, defconfig, kernel, device trees (P281 and P282), card layout, boot script | done | `plastron/buildroot/board/p281/`, `configs/p281_defconfig`, this branch |
 | 3 | The bootloader recipe: mainline U-Boot in Amlogic's FIP form (`make p281-bootloader`) and the serial-console validation procedure | recipe done and proven: built clean end-to-end in session 6's second environment; validation on a unit waits (Phase 5) | `plastron/scripts/build-p281-bootloader.sh`, `pack-p281-bootloader.sh`, `docs/devices/p281.md` |
-| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | host checks green; launcher renders on MXQ/P282; USB/controller bring-up continues | this branch, sessions 11-12 |
-| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 launcher boot confirmed; RK707 USB host/hot-plug corrections in progress; P281 unit still untested | sessions 11-12; [corrective build](https://github.com/josepilas/ZyperBox/actions/runs/49126250257) |
+| 4 | The device: `config/handhelds` entry, profile, input, platform layer (`src/device/p281.c`), Lima in plastron's Mesa package, Diatom's port; `check-devicegen` and `check-platform-hooks` green with p281 listed | host checks green; launcher renders on MXQ/P282; controller corrections built and installed for retest | this branch, sessions 11-13 |
+| 5 | The first test cards on real boxes (a P281 and a P282), logs back, the hardware tables in `docs/devices/p281.md` filled in | MXQ/P282 launcher boot confirmed; RK707 retest pending; P281 unit still untested | sessions 11-13; [controller candidate](https://github.com/josepilas/ZyperBox/actions/runs/49210471776) (product checks passed; later cache step failed) |
 | 6 | The Wi-Fi and storage story: per-module driver decision (SSV/Realtek out-of-tree vs AP6330 mainline), the NAND node in the P282 tree from a unit's stock tree | groundwork done (session 7): every candidate driver surveyed, licensed and build-tested against the card's 7.1.2 - all three build clean; the decision waits on a unit's SDIO IDs | `docs/devices/p281.md`, "The driver options, as facts" |
 | 7 | The P282 board pick automated: storage probed in U-Boot or on a first boot, not set by hand | not started | `boot-prelude.cmd`'s `zy_board` is the manual switch |
 | 8 | The installer's row, the site, the supported release: `config/devices`, never before a tester passes a card | unstable `v0.1.0-p281-preview` published by maintainer authorization; supported release still waits | porting.md steps 8 to 10; LICENSING.md |
@@ -419,7 +419,10 @@ booted Linux and init, as the card's setup log proves, but setup could
 not mount exFAT and copy the launcher. HDMI/Lima were also left as
 modules without an early loader. The corrected kernel has now been built,
 verified and copied to the card. The third test booted the launcher UI;
-session 12 addresses USB/controller discovery on that running system.
+sessions 12-13 address USB/controller discovery on that running system.
+The controller candidate has been built, checked and installed on the same
+card with its P282 selection and player data preserved; the RK707 retest
+is pending.
 The factory loader needs `aml_autoscript`
 to start raw mainline U-Boot (`u-boot.ext`) before `boot.scr`; the FIP
 at the card's second sector is intended for a box whose internal
@@ -588,18 +591,50 @@ sandbox with the dev headers the home machine lacked).
   after artifact upload as well as failed state, so subsequent controller
   work can reuse the corrected kernel. Cache failures remain visible.
   Windows permits normal boot/payload file updates, but denied raw access
-  to the SD's read-only Linux system partition without elevation. A local
-  updater has been prepared and file-tested to back up and replace only
-  the existing 512 MiB root-A slot, validate the image/card geometry and
-  hashes, and verify readback. It has not been elevated or run on the
-  card; the next image must be built and checked first. The games
-  partition and player settings are to be preserved.
+  to the SD's Linux system partition without elevation. A local updater
+  was file-tested to back up and replace only the existing 512 MiB root-A
+  slot, validate image/card geometry and hashes, and verify readback.
   [Run 49210471776](https://github.com/josepilas/ZyperBox/actions/runs/49210471776)
-  is building the controller candidate from `081153b`, reusing unchanged
-  vendor payloads from run `49126250257`, with automatic publication off.
+  built the controller candidate from
+  `081153bd35df3fac7c3a962e0cdf2792990dfce7`, reusing unchanged vendor
+  payloads from run `49126250257`, with automatic publication off.
   The shared input header also invalidates Diatom's cached build because
-  its P281 port includes that profile. The draft preview will be retargeted
-  only after the candidate artifact is checked.
+  its P281 port includes that profile. Controller tests, both make targets,
+  all 48 embedded-kernel settings, P281's inittab/no-gadget checks, the FIP,
+  FAT contents and xz checks passed; image and logs uploaded successfully.
+  The overall run then failed while exporting the build cache: the runner
+  reported `System.IO.IOException: No space left on device`. This is not
+  a fully green CI run; the cache export is being corrected separately.
+  The downloaded image also passed local xz, layout, FIP, ARM64 payload,
+  kernel-config and extracted-rootfs checks. Artifact sizes/checksums:
+
+  | Candidate | Bytes | SHA256 |
+  | --- | ---: | --- |
+  | `p281-sdcard.img.xz` | 345409516 | `e12500dd91edcbbc0e942baba4ba59b2cf32dab1fe065d82febcfb7eb8eeec70` |
+  | `p281-sdcard.img` | 1157627904 | `5ec3823ad1f36b3672ea3db2b0da45958fe24befd8fb5c0306b6626c78754e4d` |
+
+  After the maintainer approved Windows elevation, the root updater
+  backed up the original 512 MiB root-A slot and replaced only that slot
+  (offset 83886080, length 536870912). Complete readback matches the
+  candidate root region, SHA256
+  `cc4ebc829ffba48df6125ef55d20717214e154be2f0b0265ba68b8b818d8a994`;
+  the MBR was unchanged. A hash-checked plan backed up and replaced four
+  payload files (`device.sh`, `diatom`, `zyperos.elf`, then `.files`),
+  preserving player settings and other data. Seven boot files were
+  compared with the candidate after copying; `zy_board=p282` and boot
+  state were retained. Both Windows volumes were flushed. The launcher
+  now installed has SHA256
+  `806d660b600a3142c2348ea696e0fcec71ba4829394ba4473444f47112884382`.
+  The card is ready for the maintainer's physical RK707 game/XInput-mode
+  test; controller operation is not yet confirmed. Corrective release
+  draft `480769270` now targets this source with asset `878235157`;
+  GitHub reports the exact candidate size and SHA256 above. It remains a
+  draft pre-release pending the retest; the published
+  `v0.1.0-p281-preview` remains unchanged.
+  The payload inventory also exposed an older shared index anomaly:
+  `.files` lists an empty `.files.new` that is renamed away by post-build.
+  The update plan verified actual seed files and recorded that exact
+  absent temporary entry; no firmware index change is included here.
 
 - **2026-12-13** (session 12, first UI boot and controller): the maintainer
   confirms that the corrected card finally boots. Its returned games
@@ -994,8 +1029,8 @@ sandbox with the dev headers the home machine lacked).
 
 - **Answered for the supplied trees:** the SD controller is explicitly
   aliased to `mmc0`, so Linux names the SD disk `mmcblk0`. Session 11
-  corrected the old `mmcblk1` guess. Hardware initialization still needs
-  the retry's log; a tester using a different tree can override `zy_root`.
+  corrected the old `mmcblk1` guess; the MXQ's logs confirm `mmcblk0p2`.
+  A tester using a different tree can override `zy_root`.
 - Which Wi-Fi module and storage each tester's board really carries
   (`docs/devices/p281.md`, "What to ask a tester").
 - Whether the P212's `acs.bin` starts every RAM bin, or a unit's own is
@@ -1003,8 +1038,10 @@ sandbox with the dev headers the home machine lacked).
 - Whether the SCPI sensor answers the thermal zone, and what the zone
   really reads (the 58 C in `devices-check.c` is a scratch-sysfs
   stand-in).
-- Whether Lima binds to the Mali-450 on the meson DRM driver, and
-  whether the first present takes the display from the splash.
+- **Answered on this MXQ:** Lima and Meson HDMI initialize and SDL
+  renders the launcher at 1280x720. Diatom's `no connected panel` still
+  needs investigation before gameplay can be claimed; a P281 unit is
+  also untested.
 - Whether a Nintendo-order pad sends A and B the other way round
   (`evtest`, on the card since session 7, says each pad's own order
   and each axis's range and flat; the log says the names and the
@@ -1024,10 +1061,12 @@ sandbox with the dev headers the home machine lacked).
 
 ## What is next, in order
 
-1. Test the session-11 corrected kernel on the MXQ Pro 4K 5G/P282 until
-   setup and the launcher work. Linux
-   and init already started through the corrected stock-loader path.
-   The original `v0.1.0-p281-preview` needs both repairs.
+1. Test the session-13 controller candidate on the MXQ Pro 4K 5G/P282
+   with the RK707 in game/XInput mode, including D-pad, sticks, A/B and
+   reconnect/mode changes. Setup and launcher display already work.
+   Publish the corrected preview after the retest; investigate Diatom's
+   `no connected panel`, then verify gameplay and audio. Correct the
+   cache export's disk usage separately from the validated image.
 2. Boot the card on a P281 box; bring the serial log and the
    `device_log` back; fill the hardware tables in
    `docs/devices/p281.md`; resolve the remaining hardware questions.
