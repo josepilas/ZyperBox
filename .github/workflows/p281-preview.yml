@@ -1,5 +1,5 @@
 # The first P281 test card. Keep the normal installer/release workflow out
-# of this preview: it has no installer row and has not booted successfully on a real box.
+# of this preview: it has no installer row and remains an unstable board preview.
 name: P281 preview
 
 on:
@@ -137,7 +137,9 @@ jobs:
             # affected compiler recipe for its own component, and compare
             # every shared core input for all components.
             paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c'
-              ':(exclude)src/device/p281.c' ':(exclude)sd/p281/device.sh'
+              ':(exclude)tools/p281-input-check.c'
+              ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h'
+              ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh'
               ':(exclude)docs/devices/p281.md' ':(exclude)README.md'
               ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
             if [ "$COMPONENT" != dsperate ]; then
@@ -222,7 +224,7 @@ jobs:
           restore-keys: |
             ${{ steps.build_cache.outputs.base }}-
             p281-build-v1-
-      - name: Restore a compatible unfinished build
+      - name: Restore a compatible Buildroot output
         id: resume
         run: |
           cache="$RUNNER_TEMP/p281-build-cache"
@@ -244,7 +246,9 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
             ':(exclude)plastron/buildroot/board/p281/linux-p281.fragment' \
             ':(exclude)plastron/buildroot/board/p281/p281-boot.txt' \
+            ':(exclude)plastron/buildroot/board/p281/post-build.sh' \
             ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
+            ':(exclude)plastron/buildroot/board/p281/rootfs-overlay/etc/inittab' \
             ':(exclude)plastron/buildroot/board/p281/u-boot/p281.config' \
             ':(exclude)plastron/buildroot/package/splash/splash.mk' \
             ':(exclude)plastron/buildroot/package/splash/p281' \
@@ -252,7 +256,9 @@ jobs:
             ':(exclude)plastron/scripts/prepare-p281-boot.sh' \
             ':(exclude)plastron/scripts/check-p281-kernel.py' \
             ':(exclude)tools/bootslow-check.c' \
-            ':(exclude)src/device/p281.c' ':(exclude)sd/p281/device.sh' \
+            ':(exclude)tools/p281-input-check.c' \
+            ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h' \
+            ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh' \
             ':(exclude)docs/devices/p281.md' ':(exclude)README.md' ':(exclude)WORKLOG.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
           compatible=$(python3 - "$previous_sha" <<'PY'
@@ -262,7 +268,8 @@ jobs:
                   "BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
                   "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG="),
               "plastron/buildroot/board/p281/p281.config": (
-                  "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES="),
+                  "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES=",
+                  "BR2_ROOTFS_POST_BUILD_SCRIPT="),
               "plastron/buildroot/board/p281/linux-p281.fragment": (
                   "CONFIG_EXFAT_FS=", "CONFIG_DRM=", "CONFIG_DRM_LIMA=",
                   "CONFIG_STMMAC_ETH=", "CONFIG_STMMAC_PLATFORM=", "CONFIG_INPUT_JOYSTICK=",
@@ -328,13 +335,24 @@ jobs:
             # rebuilds and installs Linux, retaining unchanged Kbuild objects.
             clean+=(linux-reconfigure)
           fi
-          if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/p281.config \
+          # A post-build hook change only reruns target finalization. The
+          # splash needs rebuilding only when its own settings or inputs change.
+          old_splash=$(git show "$previous_sha:plastron/buildroot/board/p281/p281.config" | \
+            sed -n -E '/^BR2_PACKAGE_SPLASH_(FRAMES|PICTURES)=/p')
+          current_splash=$(sed -n -E '/^BR2_PACKAGE_SPLASH_(FRAMES|PICTURES)=/p' \
+            plastron/buildroot/board/p281/p281.config)
+          if [ "$old_splash" != "$current_splash" ] || ! git diff --quiet "$previous_sha" HEAD -- \
             plastron/buildroot/package/splash/splash.mk plastron/buildroot/package/splash/p281 \
             plastron/scripts/make-splash-frames.py; then
             clean+=(splash-dirclean)
           fi
-          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c sd/p281/device.sh; then
+          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c src/device/p281_evdev.h \
+            src/device/p281_input.h sd/p281/device.sh; then
             clean+=(zyperos-dirclean)
+          fi
+          # Diatom's P281 port includes this header outside its own source tree.
+          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281_input.h; then
+            clean+=(diatom-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"
@@ -371,6 +389,11 @@ jobs:
           # A fresh public build must not contain a developer's SSH key.
           test ! -e plastron/local/authorized_keys
           test ! -e .screenscraper.env
+      - name: Check removable controller input
+        run: |
+          cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror \
+            tools/p281-input-check.c -o "$RUNNER_TEMP/p281-input-check"
+          "$RUNNER_TEMP/p281-input-check" 2>&1 | tee "$RUNNER_TEMP/p281-input-check.log"
       - name: Build the FIP bootloader
         run: make -C plastron p281-bootloader 2>&1 | tee "$RUNNER_TEMP/p281-bootloader.log"
       - name: Reconfigure repaired packages after restoring build state
@@ -389,6 +412,14 @@ jobs:
             echo 'The built root filesystem contains a developer SSH key' >&2
             exit 1
           fi
+          if grep -q '/etc/init.d/S40usbgadget$' "$RUNNER_TEMP/p281-rootfs.txt"; then
+            echo 'The P281 image still contains the handheld USB gadget initializer' >&2
+            exit 1
+          fi
+          docker run --rm -v plastron-work:/work:ro plastron-builder \
+            /work/output-p281/host/bin/unsquashfs -cat /work/output-p281/images/rootfs.squashfs \
+            etc/inittab > "$RUNNER_TEMP/p281-inittab"
+          cmp plastron/buildroot/board/p281/rootfs-overlay/etc/inittab "$RUNNER_TEMP/p281-inittab"
           python3 - <<'PY'
           from pathlib import Path
 
@@ -435,9 +466,9 @@ jobs:
           path: ${{ runner.temp }}/p281-*.log
           if-no-files-found: warn
           retention-days: 14
-      - name: Preserve an unfinished Buildroot output
+      - name: Preserve the Buildroot output
         id: save_build
-        if: failure()
+        if: always()
         run: |
           if ! docker volume inspect plastron-work >/dev/null 2>&1; then exit 0; fi
           cache="$RUNNER_TEMP/p281-build-cache"
@@ -448,7 +479,7 @@ jobs:
           du -h "$cache/work.tar.zst"
           echo 'saved=true' >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
-        if: failure() && steps.save_build.outputs.saved == 'true'
+        if: always() && steps.save_build.outputs.saved == 'true'
         with:
           path: ${{ runner.temp }}/p281-build-cache
           key: ${{ steps.build_cache.outputs.base }}-${{ github.run_id }}-${{ github.run_attempt }}

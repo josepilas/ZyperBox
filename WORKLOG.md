@@ -558,9 +558,42 @@ sandbox with the dev headers the home machine lacked).
 | the bootloader build | recipe proven end-to-end (session 6, a second environment): U-Boot v2025.10 built clean, the pinned SHAs verified, the FIP pack wrapped it; the artifacts stay out of the tree (the FIP's license) | session 6 |
 | the complete preview card | passes: both make targets, 374.08 MiB SquashFS within the 512 MiB slot, FAT boot files and slot layout, MBR signature, exact 983040-byte FIP at offset 512, no developer SSH authorized key, xz integrity and publication checksum | session 10; [run 49063778899](https://github.com/josepilas/ZyperBox/actions/runs/49063778899) |
 | the Wi-Fi driver builds | all three candidate out-of-tree drivers (SSV6051, RTL8189ES, RTL8189FS 1.0.4) compile and link clean against kernel.org 7.1.2, arm64, in session 7's sandbox - a one-off measurement, not a check target, and no radio was in the room | session 7 |
-| everything on a real box | **not run** | - |
+| MXQ/P282 Linux, setup and launcher display | passes: SD root, payload copy, Meson HDMI/Lima and 1280x720 KMSDRM first-start screen; controller correction awaiting retest | sessions 11-12 |
+| P281 unit, controller play and other hardware | **not run / not confirmed** | - |
 
 ## Session log
+
+- **2026-12-14** (session 13, RK707 controller image): resumed the tested
+  controller work. P281 now watches `/dev` and `/dev/input` with inotify,
+  registering watches before its initial scan and reacting to node
+  creation, removal and permission changes. It enumerates event nodes
+  without a fixed event-number limit; there is no timer scan or retry
+  loop. Disconnects clear held buttons, chords and old axis ranges.
+  The selected pad's EVIOCGABS ranges/current values/flat now reach the
+  shared input engine. Its reported flat replaces the unmeasured R36S
+  deadzone floor. For the RK707's actual wired-Xbox `045e:028e` protocol,
+  P281 converts hat axes and analog triggers into the profile's direction
+  and trigger keys. Pads already advertising digital keys keep that path,
+  avoiding duplicate presses/releases; trigger conversion uses the
+  reported range's midpoint. No shared handheld input behavior changed.
+  Focused discovery/decoder tests pass natively and as ARM64 under QEMU:
+  keyboard-to-XInput replacement, late directory/node creation, nodes
+  beyond event31, permission changes, removal/reconnection, axis metadata,
+  hats, triggers and digital/analog deduplication. Full P281 platform
+  native compilation and `check-inmodel` (13216 checks, six profiles)
+  pass. The installed kernel already enables `CONFIG_INOTIFY_USER=y`.
+  The preview workflow now runs the controller test and checks the final
+  SquashFS has P281's own inittab and no `S40usbgadget`. Its source/cache
+  guards cover the exact new inputs; successful build state is preserved
+  after artifact upload as well as failed state, so subsequent controller
+  work can reuse the corrected kernel. Cache failures remain visible.
+  Windows permits normal boot/payload file updates, but denied raw access
+  to the SD's read-only Linux system partition without elevation. A local
+  updater has been prepared and file-tested to back up and replace only
+  the existing 512 MiB root-A slot, validate the image/card geometry and
+  hashes, and verify readback. It has not been elevated or run on the
+  card; the next image must be built and checked first. The games
+  partition and player settings are to be preserved.
 
 - **2026-12-13** (session 12, first UI boot and controller): the maintainer
   confirms that the corrected card finally boots. Its returned games

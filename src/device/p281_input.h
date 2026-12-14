@@ -17,7 +17,10 @@
  * other way round, and is the first test card's question for a tester
  * (docs/devices/p281.md, "What to ask a tester")). BTN_DPAD_* the four
  * directions, BTN_TL and BTN_TR the shoulders, BTN_TL2 and BTN_TR2 the
- * triggers, BTN_SELECT and BTN_START the middle keys, BTN_MODE the pad's
+ * triggers. Pads such as wired xpad report hats and analog triggers instead:
+ * The launcher uses p281_evdev.h to translate those axes into these keys,
+ * using the reported ranges and leaving existing digital keys alone. BTN_SELECT and
+ * BTN_START are the middle keys, BTN_MODE the pad's
  * own middle key (Xbox's guide, PlayStation's home) - MENU to the launcher,
  * as the R36S's FN is. No volume keys and no brightness keys: a pad has
  * none (the kernel's gamepad API names no such codes), so no level bar
@@ -28,9 +31,8 @@
  * launcher as the d-pad does (stick_dpad, the R36S's way), the right one is
  * its own four (IN_RS_*), which the tutorial answers and no screen moves
  * with. Their dead middle is the axis's own flat value, told to the engine
- * as each pad reports it (src/inengine.h); 512 past it, the R36S's stand-in
- * until a pad's own is seen (the first test card's log says each axis's
- * range and flat, and p281-boot.txt overrides nothing here). */
+ * as each pad reports it (src/inengine.h). A USB pad has no common ADC
+ * range, so this profile adds no fixed deadzone to that reported flat. */
 #include "devinput.h"
 #include "evcode.h"
 
@@ -46,10 +48,8 @@ static const dev_code P281_KEYS[] = {
 	{ EVC_BTN_MODE,       IN_MENU },
 };
 
-/* 512 evdev units past the axis's flat, the R36S's dead middle (its tree's
- * ADC deadzone, src/device/r36s_input.h) as the stand-in for a USB pad's;
- * a pad's own resting reading is the first test card's to say */
-#define P281_STICK_DEAD 512
+/* The kernel's per-axis flat supplies the deadzone. */
+#define P281_STICK_DEAD 0
 #define P281_INPUT { DEV_KEYS(P281_KEYS), { \
 	{ true, EVC_ABS_X,  EVC_ABS_Y,  IN_LEFT,    P281_STICK_DEAD }, \
 	{ true, EVC_ABS_RX, EVC_ABS_RY, IN_RS_LEFT, P281_STICK_DEAD } } }

@@ -22,11 +22,10 @@
  * boot animation's frames (the Smart Pro's 1280x720 set) are the same on
  * every TV.
  *
- * Nothing in this file was run on a box (docs/devices/p281.md, "What only a
- * real unit can answer"): the first test card's log says whether the meson
- * driver lit the connector, which mmc device the card is, and whether the
- * SCPI sensor answers the thermal zone. Every hardware fact says where it
- * comes from; every unknown says so.
+ * The MXQ/P282 test boots the launcher through Meson HDMI and Lima; its
+ * logs confirm the SD root and USB input enumeration (docs/devices/p281.md).
+ * Removable controller operation and the remaining hardware features are
+ * recorded separately there as each is tested on the box.
  */
 #include "device.h"
 #include "db.h"
@@ -50,6 +49,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include "p281_evdev.h"
 
 /* The card mount and payload layout are plastron's datapart and launch.sh
  * contract; device.sh keeps this box's settings in .userdata/p281. */
@@ -394,39 +394,25 @@ void device_display_take(void)
 
 /* ---- input ----------------------------------------------------------------- */
 
-#define BITS_PER_LONG   (8 * (int)sizeof(long))
-#define NLONGS(max)     (((max) + BITS_PER_LONG) / BITS_PER_LONG)
-#define BIT_IS_SET(a,b) (((a)[(b) / BITS_PER_LONG] >> ((b) % BITS_PER_LONG)) & 1UL)
-
 /* Every gamepad on the USB host ports, found by what it reports - the
  * kernel's gamepad convention (src/device/p281_input.h), any count of them:
  * the first is the launcher's, as the Pixel 2's one joypad is. There is no
  * power key to look for (the box has none of its own: the wall switch is
  * the player's), and no volume keys (a pad has none). */
-static int fd_pad = -1;
+static p281_evdev pad = P281_EVDEV_INIT;
 static int dbg_input;
 
-static void input_scan(void)
+static int input_scan(void)
 {
-	unsigned long keys[NLONGS(KEY_MAX)];
-	char path[32];
-	int i, fd;
+	int found = p281_evdev_scan(&pad);
+	char name[64] = "";
 
-	for (i = 0; i < 32; i++) {
-		snprintf(path, sizeof path, "/dev/input/event%d", i);
-		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		memset(keys, 0, sizeof keys);
-		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
-		if (fd_pad < 0 && BIT_IS_SET(keys, BTN_SOUTH)) {
-			char name[64] = "";
-
-			ioctl(fd, EVIOCGNAME(sizeof name), name);
-			fprintf(stderr, "input: a gamepad on event%d: %s\n", i, name[0] ? name : "(unnamed)");
-			fd_pad = fd;
-		} else {
-			close(fd);
-		}
-	}
+	if (found < 0) { fprintf(stderr, "input: cannot scan %s: %s\n", pad.directory, strerror(errno)); return -1; }
+	if (!found) return 0;
+	ioctl(pad.fd, EVIOCGNAME(sizeof name), name);
+	fprintf(stderr, "input: a gamepad on %s: %s\n", pad.node, name[0] ? name : "(unnamed)");
+	p281_evdev_axes(&pad, plat_in_wants_axis, plat_in_axis);
+	return 1;
 }
 
 bool plat_input_init(void)
@@ -435,8 +421,12 @@ bool plat_input_init(void)
 
 	snprintf(marker, sizeof marker, "%s/.input_debug", P_ROOT);
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
-	if (fd_pad < 0) input_scan();
-	if (fd_pad < 0) fprintf(stderr, "input: no gamepad found\n");
+	if (pad.notify < 0 && p281_evdev_start(&pad, "/dev") < 0) {
+		fprintf(stderr, "input: cannot watch /dev/input: %s\n", strerror(errno));
+		return false;
+	}
+	if (input_scan() < 0) return false;
+	if (pad.fd < 0) fprintf(stderr, "input: no gamepad found; watching for a controller\n");
 	return true;
 }
 
@@ -453,7 +443,8 @@ void plat_input_flush(void)
 
 	SDL_PumpEvents();
 	while (SDL_PollEvent(&e)) { }
-	drain(fd_pad);
+	drain(pad.fd);
+	p281_evdev_forget(&pad);
 	plat_menu_forget();
 }
 
@@ -472,19 +463,27 @@ void plat_input_quit(void) { }
  * this kernel (7.1.2) having pidfds (tools/portkeys.c, port_input_flush) */
 void plat_input_alone(void) { }
 
-/* A gamepad unplugged and another plugged in - the pads are the player's
- * own, and a box's ports are behind the TV: looked for again when the one
- * we had is gone, which evdev says with ENODEV or EBADF on its descriptor
- * (the kernel closes the device under an open file) */
-static void pad_gone(void);
+/* Wireless xpad creates an event node only once its controller is present.
+ * Directory events discover a later pairing without polling for devices;
+ * evdev ENODEV also catches removal while a descriptor is being drained. */
+static void pad_gone(in_state *st);
+
+static void pad_key(void *context, int code, int value)
+{
+	plat_in_key(context, code, value);
+}
 
 static void poll_fd(int fd, in_state *st)
 {
 	struct input_event ev;
+	ssize_t length = 0;
+	int error;
 
-	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev) {
+	while (fd >= 0 && (length = read(fd, &ev, sizeof ev)) == (ssize_t)sizeof ev) {
 		if (ev.type == EV_ABS) {
-			plat_in_abs(ev.code, ev.value);
+			if (dbg_input) fprintf(stderr, "[in] abs=%d val=%d\n", ev.code, ev.value);
+			if (!p281_evdev_absolute(&pad, ev.code, ev.value, st, pad_key))
+				plat_in_abs(ev.code, ev.value);
 		} else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
 			plat_in_sync(st);
 		} else if (ev.type == EV_KEY) {
@@ -492,14 +491,24 @@ static void poll_fd(int fd, in_state *st)
 			plat_in_key(st, ev.code, ev.value);
 		}
 	}
+	error = length < 0 ? errno : 0;
 	/* The sticks taken as a whole at each read, a report cut short too */
 	plat_in_sync(st);
-	if (fd >= 0 && (errno == ENODEV || errno == EBADF)) pad_gone();
+	if (fd >= 0 && (error == ENODEV || error == EBADF)) {
+		pad_gone(st);
+		if (input_scan() < 0) st->quit_requested = true;
+	} else if (fd >= 0 && error != EAGAIN && error != EINTR) {
+		if (error) fprintf(stderr, "input: read from %s failed: %s; closing the controller\n", pad.node, strerror(error));
+		else fprintf(stderr, "input: short read from %s (%zd bytes); closing the controller\n", pad.node, length);
+		/* Await a device change rather than repeatedly reading a broken fd. */
+		pad_gone(st);
+	}
 }
 
 void plat_input_poll(in_state *st)
 {
 	SDL_Event e;
+	int changes;
 
 	wdog_feed();
 	memset(st->pressed, 0, sizeof st->pressed);
@@ -509,17 +518,26 @@ void plat_input_poll(in_state *st)
 	plat_in_begin(st);
 	while (SDL_PollEvent(&e))
 		if (e.type == SDL_QUIT) st->quit_requested = true;
-	poll_fd(fd_pad, st);
+	changes = p281_evdev_changes(&pad);
+	if (changes < 0) {
+		fprintf(stderr, "input: directory watch failed: %s\n", strerror(errno));
+		st->quit_requested = true;
+	} else {
+		if (changes & P281_EVDEV_REMOVED) pad_gone(st);
+		if ((changes & P281_EVDEV_SCAN) && input_scan() < 0) st->quit_requested = true;
+	}
+	poll_fd(pad.fd, st);
 	plat_power_poll(st);
 	plat_menu_after(st);
 }
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[1];
+	struct pollfd p[2];
 	nfds_t n = 0;
 
-	if (fd_pad >= 0) p[n++] = (struct pollfd){ .fd = fd_pad, .events = POLLIN };
+	if (pad.fd >= 0) p[n++] = (struct pollfd){ .fd = pad.fd, .events = POLLIN };
+	if (pad.notify >= 0) p[n++] = (struct pollfd){ .fd = pad.notify, .events = POLLIN };
 	/* The work behind every screen (the downloads' lanes,
 	 * plat_on_input_wait) has its step */
 	wdog_feed();
@@ -529,13 +547,18 @@ void plat_input_wait(unsigned ms)
 	poll(p, n, (int)ms);
 }
 
-/* A pad gone is seen by the read in plat_input_poll (ENODEV or EBADF);
- * this is the other half: close it and look for another */
-static void pad_gone(void)
+/* A removed pad must not leave a held button, stick range or MENU chord
+ * behind for its replacement. Preserve the application's quit request. */
+static void pad_gone(in_state *st)
 {
-	fprintf(stderr, "input: the gamepad went away; looking for another\n");
-	if (fd_pad >= 0) { close(fd_pad); fd_pad = -1; }
-	input_scan();
+	bool quit = st->quit_requested;
+
+	if (pad.fd >= 0) fprintf(stderr, "input: the gamepad went away; looking for another\n");
+	p281_evdev_close_pad(&pad);
+	plat_menu_forget();
+	p281_evdev_axes(&pad, plat_in_wants_axis, plat_in_axis);
+	memset(st, 0, sizeof *st);
+	st->quit_requested = quit;
 }
 
 /* No power key on the box (the wall switch is the player's): nothing to
