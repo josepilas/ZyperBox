@@ -594,6 +594,12 @@ sandbox with the dev headers the home machine lacked).
   hashes, and verify readback. It has not been elevated or run on the
   card; the next image must be built and checked first. The games
   partition and player settings are to be preserved.
+  [Run 49210471776](https://github.com/josepilas/ZyperBox/actions/runs/49210471776)
+  is building the controller candidate from `081153b`, reusing unchanged
+  vendor payloads from run `49126250257`, with automatic publication off.
+  The shared input header also invalidates Diatom's cached build because
+  its P281 port includes that profile. The draft preview will be retargeted
+  only after the candidate artifact is checked.
 
 - **2026-12-13** (session 12, first UI boot and controller): the maintainer
   confirms that the corrected card finally boots. Its returned games
