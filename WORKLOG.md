@@ -651,6 +651,12 @@ sandbox with the dev headers the home machine lacked).
   diff checks and cache compatibility/negative guards pass; peer review
   found no blocker. Hosted-run disk usage still needs validation. The
   preflight compresses each archive an extra time to measure its size.
+  [Run 49229891944](https://github.com/josepilas/ZyperBox/actions/runs/49229891944)
+  is validating the cache correction from
+  `43101f433f4eb1572612f669a8595a6c4c42ddbc`, with publication disabled and
+  unchanged vendor payloads reused from run `49210471776`. This run does
+  not replace the verified image already installed on the MXQ card or
+  change the corrective release draft's source.
   A separate read-only diagnosis now proves Diatom's display selection
   defect: the returned log assigns Lima minor 0 and Meson HDMI minor 1,
   while P281 inherits Pixel 2's fixed `/dev/dri/card0` open. Lima is not
