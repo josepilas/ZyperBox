@@ -635,6 +635,31 @@ sandbox with the dev headers the home machine lacked).
   `.files` lists an empty `.files.new` that is renamed away by post-build.
   The update plan verified actual seed files and recorded that exact
   absent temporary entry; no firmware index change is included here.
+  Corrected the workflow's cache lifetime: discard the restored archive
+  only after a successful extraction, reclaim Buildroot's regenerated
+  rootfs/genimage staging and the independently rebuilt bootloader, and
+  remove card/rootfs/FAT copies only after successful artifact upload.
+  Keep installed Image/DTBs, target, compiler, kernel objects and every
+  package stamp. Measure the compressed checkpoint before allocating it,
+  enforce that reservation, validate it, then release the source volume
+  before Actions creates its outer cache archive. Both archive stages
+  check measured size against available space and fail explicitly if it
+  cannot fit. No check is ignored. A real Docker fixture verifies retained
+  build state, excluded scratch files, volume release and both archives;
+  eleven transaction cases cover success, failed-build retention, absent
+  volume and archive/space/growth/release failures. Actionlint, Bash syntax,
+  diff checks and cache compatibility/negative guards pass; peer review
+  found no blocker. Hosted-run disk usage still needs validation. The
+  preflight compresses each archive an extra time to measure its size.
+  A separate read-only diagnosis now proves Diatom's display selection
+  defect: the returned log assigns Lima minor 0 and Meson HDMI minor 1,
+  while P281 inherits Pixel 2's fixed `/dev/dri/card0` open. Lima is not
+  a KMS display device, so resource discovery fails before EGL starts.
+  A future P281-owned selection hook must enumerate and validate the
+  Meson display instead of assuming card1's probe order. The inherited
+  ES3 context and shaders also need a complete GLES2 path for Lima;
+  no EGL failure has yet been observed because discovery exits first.
+  Neither gameplay correction is included in the controller candidate.
 
 - **2026-12-13** (session 12, first UI boot and controller): the maintainer
   confirms that the corrected card finally boots. Its returned games
