@@ -129,6 +129,9 @@ the product's identity. Before any binary release:
 The README is already plain text with no upstream lockup or Zyper art. The
 rest of the branding pass is not done.
 
+The ZyperBox name itself is used with Tarik Caramanico's permission
+(2026-12-14).
+
 ## What a release must carry
 
 For any binary that is published:
