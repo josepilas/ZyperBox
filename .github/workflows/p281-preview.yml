@@ -280,7 +280,8 @@ jobs:
                   "CONFIG_SND_SOC_MESON_AIU=", "CONFIG_SND_MESON_GX_SOUND_CARD=",
                   "CONFIG_SND_SOC_MESON_T9015=", "CONFIG_SND_SOC_SIMPLE_AMPLIFIER=",
                   "CONFIG_SND_SOC_SPDIF=", "CONFIG_DRM_DW_HDMI_I2S_AUDIO=",
-                  "CONFIG_PWM=", "CONFIG_PWM_MESON=", "CONFIG_COMMON_CLK_PWM="),
+                  "CONFIG_PWM=", "CONFIG_PWM_MESON=", "CONFIG_COMMON_CLK_PWM=",
+                  "CONFIG_RESET_GPIO="),
           }
           def remaining(text, selectors):
               permitted = {selector.removesuffix("=") for selector in selectors}

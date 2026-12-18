@@ -42,11 +42,25 @@ static void pad_identity(p281_evdev *p)
 	putchar('\n');
 }
 
+static int load_module(const char *name)
+{
+	int status;
+	pid_t child = fork();
+	if (child < 0) { perror("probe: fork modprobe"); return -1; }
+	if (!child) {
+		execl("/sbin/modprobe", "modprobe", name, (char *)NULL);
+		perror("probe: exec modprobe"); _exit(127);
+	}
+	if (waitpid(child, &status, 0) < 0) { perror("probe: wait for modprobe"); return -1; }
+	printf("probe: modprobe %s status %d\n", name, status);
+	return WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : -1;
+}
+
 int main(int argc, char **argv)
 {
 	p281_evdev pad = P281_EVDEV_INIT;
 	struct sockaddr_nl address = { .nl_family = AF_NETLINK, .nl_groups = 1 };
-	int net, kmsg, status, found;
+	int net, kmsg, found;
 	bool load_pwm = argc == 2 && !strcmp(argv[1], "--load-pwm");
 	if (argc != 1 && !load_pwm) {
 		fprintf(stderr, "usage: p281-hw-probe [--load-pwm]\n");
@@ -62,15 +76,7 @@ int main(int argc, char **argv)
 	if (kmsg < 0) { perror("probe: open kernel log"); return 1; }
 	puts("probe: listening for SDIO and gamepad events");
 	if (load_pwm) {
-		pid_t child = fork();
-		if (child < 0) { perror("probe: fork modprobe"); return 1; }
-		if (!child) {
-			execl("/sbin/modprobe", "modprobe", "pwm_meson", (char *)NULL);
-			perror("probe: exec modprobe"); _exit(127);
-		}
-		if (waitpid(child, &status, 0) < 0) { perror("probe: wait for modprobe"); return 1; }
-		printf("probe: modprobe pwm_meson status %d\n", status);
-		if (!WIFEXITED(status) || WEXITSTATUS(status)) return 1;
+		if (load_module("pwm_meson") < 0 || load_module("reset_gpio") < 0) return 1;
 	}
 	sdio_devices();
 	found = p281_evdev_scan(&pad);

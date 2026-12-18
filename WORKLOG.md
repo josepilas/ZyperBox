@@ -566,6 +566,33 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-18** (session 15, resumed after power loss): the maintainer
+  requests the card, repository and corrective release updated, adds a
+  failed Super Mario World test, and asks for every reported issue to be
+  resolved. The returned diagnostic log proves Home emits `BTN_MODE`
+  (316) down/up, with A 304, Select 314 and Start 315. The launcher's raw
+  log sees those same events; do not guess a new physical mapping. More
+  precise UI behavior is being clarified. The SNES attempt selects
+  `snes9x2010`, but Diatom exits with `no connected panel` before any core
+  starts; the same display initialization defect blocks other emulators.
+  P281-owned KMS selection and complete GLES2 presentation work are in
+  progress, preserving handheld defaults.
+  Loading `pwm_meson` succeeds, but exposes the next exact SDIO blocker:
+  `pwrseq_simple: reset control not ready`. The shipped Image contains
+  `CONFIG_RESET_GPIO=m`; Linux 7.1.2's simple MMC power sequence requests
+  that GPIO reset controller. It is now required built in too. All other
+  suppliers were audited from the actual P282 DTB and Image configuration;
+  the fresh Kconfig merge verifies all **52** fragment settings. No radio
+  ID has been observed, so no chip-specific driver is guessed. The updated
+  static diagnostic subscribes before loading both shipped modules, was
+  ARM64-compiled, copied/readback-verified on the card and flushed (SHA256
+  `1d71efd1bacf16b09f19bb7534a3c568b5f60d5defc6a98f1383efb9fc85996f`).
+  Its next physical test is pending. Power off and Restart to Android
+  menu code is implemented locally with P281-only capability gates;
+  menu tests, all eight languages, profile/platform checks and native plus
+  ARM64 atomic restart-request tests pass. Full application compilation
+  and the integrated image/card/hardware tests remain to be completed.
+
 - **2026-12-14** (session 14, menu and Wi-Fi bring-up): the maintainer
   confirms that the RK707 is detected and most controls work. Its
   center/Home button does not open Config. The returned launcher log

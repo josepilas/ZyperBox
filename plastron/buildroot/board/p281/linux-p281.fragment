@@ -32,6 +32,10 @@ CONFIG_MMC_MESON_GX=y
 CONFIG_PWM=y
 CONFIG_PWM_MESON=y
 CONFIG_COMMON_CLK_PWM=y
+# Linux 7.1.2 pwrseq-simple resolves the single reset-gpios through the
+# reset.gpio auxiliary driver. Leaving it modular still defers SDIO after
+# PWM is available (the MXQ's probe reports "reset control not ready").
+CONFIG_RESET_GPIO=y
 CONFIG_PHY_MESON_GXL_USB2=y
 CONFIG_USB_DWC2=y
 CONFIG_USB_DWC2_HOST=y
