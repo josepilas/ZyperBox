@@ -129,6 +129,11 @@ the product's identity. Before any binary release:
 The README is already plain text with no upstream lockup or Zyper art. The
 rest of the branding pass is not done.
 
+The ZyperBox name is used with Tarik Caramanico's permission
+(2026-12-14). This note exists because [TRADEMARK.md](TRADEMARK.md)
+reserves the Zyper name; the fork claims no right to it beyond that
+permission.
+
 ## What a release must carry
 
 For any binary that is published:
