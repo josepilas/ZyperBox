@@ -612,6 +612,11 @@ sandbox with the dev headers the home machine lacked).
   compiling `sysmenu_screen.c` because `remember_place()` was missing its
   declaration. Included its existing `place.h` header. The next run can
   reuse those fresh vendor artifacts and the verified cache.
+  The same run built and installed `ssv6051.ko` into `updates/` with the
+  official Buildroot kernel and toolchain before the launcher failure.
+  Refreshed build [51197905346](https://github.com/josepilas/ZyperBox/actions/runs/51197905346)
+  uses `b228412a11daf3e011eddda91fa34decf0c20707`, reuses vendor run
+  `51109687443`, and has automatic publication off.
 
 - **2026-12-22** (session 16, power-loss recovery; resumes the December 18
   test): the maintainer confirmed
