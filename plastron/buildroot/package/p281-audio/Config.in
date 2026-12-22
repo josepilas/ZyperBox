@@ -1,0 +1,5 @@
+config BR2_PACKAGE_P281_AUDIO
+	bool "P281 HDMI audio setup"
+	depends on BR2_PACKAGE_ALSA_LIB
+	help
+	  Route the GX AIU's I2S stream to HDMI before the launcher starts.

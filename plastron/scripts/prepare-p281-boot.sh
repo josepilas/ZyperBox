@@ -13,5 +13,6 @@ BOARD=$(CDPATH= cd -- "$(dirname "$0")/../buildroot/board/p281" && pwd)
 mkdir -p "$OUTPUT"
 "$MKIMAGE" -A arm -O linux -T script -C none -n "ZyperBox GXL SD entry" \
 	-d "$BOARD/aml_autoscript.cmd" "$OUTPUT/aml_autoscript"
-cp "$OUTPUT/aml_autoscript" "$OUTPUT/s905_autoscript"
+"$MKIMAGE" -A arm -O linux -T script -C none -n "ZyperBox GXL SD boot" \
+	-d "$BOARD/s905_autoscript.cmd" "$OUTPUT/s905_autoscript"
 cp "$UBOOT" "$OUTPUT/u-boot.ext"

@@ -566,6 +566,44 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-22** (session 17, physical follow-up): the user confirms the
+  new Game/Menu actions are reachable. Power off restarts Android rather
+  than staying off. Super Mario World visibly runs and responds, but the
+  entire system is silent. The returned log proves Diatom initialized
+  Meson HDMI and loaded SNES9x 2010 (checksum OK); it ran 11081 frames at
+  60.09 fps, 15001653 nonzero output samples, no dropped audio frames.
+  The emulator's original display failure is resolved on this unit.
+  The GX AIU HDMI I2S mux starts disabled on relevant mainline boards;
+  added a P281-owned ALSA initializer selecting named `I2S` and checking
+  the actual control readback before launcher startup. Upstream Linux
+  7.1.2 `aiu-codec-ctrl.c` supplies that enum; the target helper was built
+  against the delivered runtime and QEMU resolves its dependencies.
+  The GXBB driver's watchdog has no shutdown callback. Add the upstream
+  watchdog-core `watchdog.stop_on_reboot=1` parameter (stops hardware on
+  orderly HALT/POWER_OFF independent of NOWAYOUT). The actual reboot
+  source is not yet conclusively demonstrated, so retest shutdown.
+  The user also requests no AV button after first boot. Split the factory
+  entry scripts: on the known `run storeboot` factory command, recovery
+  saves a cold-SD preference with the original Android fallback. Warm
+  reboot still selects Android. The disable file restores the original
+  preference, and unrelated custom boot commands are left intact. The
+  U-Boot sandbox passed activation, cold SD, warm Android, failure to
+  save, custom policy and restore cases. The hardware path is untested.
+  A checked interim image was assembled from the already built controller
+  image (retaining its actual kernel and FIP) for the present card. It
+  installs SSV6051 rebuilt for its exact 7.1.2 config, with all 144 imports
+  verified in the kernel export table, the two already-shipped providers,
+  firmware links, verified local boot helper, and the four updated seed
+  programs. `depmod` and all three module dry-run resolutions pass. The
+  rebuilt SquashFS is 390320128 bytes, fits the 512 MiB slot; every
+  unpacked file/mode/owner matches its intended inventory, and bytes
+  outside root A are identical. Raw image SHA256
+  `fedfb12dcd3e4b4e726cfe866a5f87c4071f269fd92dd3cf12d1139f96da517c`,
+  root A `f92b97744ff1d6192f4e8588878deb231d8a04067f8f3fbeb648bc3af7901437`.
+  The card update is pending elevated write verification. The official
+  integrated build is still running from session 16's source; the new
+  audio/boot improvements will require a refreshed official artifact.
+
 - **2026-12-22** (session 16, power-loss recovery; resumes the December 18
   test): the maintainer confirmed
   Home now opens the menu and asked for software shutdown as the immediate

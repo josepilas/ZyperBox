@@ -253,6 +253,7 @@ jobs:
             ':(exclude)plastron/buildroot/configs/p281_defconfig' \
             ':(exclude)plastron/buildroot/board/p281/p281.config' \
             ':(exclude)plastron/buildroot/board/p281/aml_autoscript.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/s905_autoscript.cmd' \
             ':(exclude)plastron/buildroot/board/p281/boot-prelude.cmd' \
             ':(exclude)plastron/buildroot/board/p281/boot-slots.cmd' \
             ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
@@ -264,6 +265,7 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/rootfs-overlay/etc/init.d/p281-ssv6051' \
             ':(exclude)plastron/buildroot/Config.in' \
             ':(exclude)plastron/buildroot/package/p281-ssv6051' \
+            ':(exclude)plastron/buildroot/package/p281-audio' \
             ':(exclude)plastron/buildroot/board/p281/ssv6051-firmware.md' \
             ':(exclude)plastron/THIRD-PARTY.md' \
             ':(exclude)plastron/buildroot/board/p281/u-boot/p281.config' \
@@ -298,7 +300,8 @@ jobs:
           allowed = {
               "plastron/buildroot/configs/p281_defconfig": (
                   "BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
-                  "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=", "BR2_PACKAGE_P281_SSV6051="),
+                  "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=", "BR2_PACKAGE_P281_SSV6051=",
+                  "BR2_PACKAGE_P281_AUDIO="),
               "plastron/buildroot/board/p281/p281.config": (
                   "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES=",
                   "BR2_ROOTFS_POST_BUILD_SCRIPT="),
@@ -362,10 +365,13 @@ jobs:
           # Adding this independent kernel-module package does not change
           # toolchain or other package configuration.
           external = "plastron/buildroot/Config.in"
-          added = 'source "$BR2_EXTERNAL_PX2_PATH/package/p281-ssv6051/Config.in"\n'
+          added = ['source "$BR2_EXTERNAL_PX2_PATH/package/p281-ssv6051/Config.in"\n',
+                   'source "$BR2_EXTERNAL_PX2_PATH/package/p281-audio/Config.in"\n']
           old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{external}"], text=True)
           current = pathlib.Path(external).read_text()
-          compatible &= old.replace(added, "") == current.replace(added, "")
+          for line in added:
+              old, current = old.replace(line, ""), current.replace(line, "")
+          compatible &= old == current
           # post-image.sh now deliberately changes the FAT assembly. Its
           # old mode-only blob guard would reject safe package-cache reuse;
           # the current script regenerates and verifies the card every run.
@@ -413,6 +419,10 @@ jobs:
           if git cat-file -e "$previous_sha:plastron/buildroot/package/p281-ssv6051/Config.in" && \
              ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/p281-ssv6051; then
             clean+=(p281-ssv6051-dirclean)
+          fi
+          if git cat-file -e "$previous_sha:plastron/buildroot/package/p281-audio/Config.in" && \
+             ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/p281-audio; then
+            clean+=(p281-audio-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"
@@ -496,6 +506,7 @@ jobs:
             /work/output-p281/host/bin/unsquashfs -cat /work/output-p281/images/rootfs.squashfs \
             etc/init.d/p281-ssv6051 > "$RUNNER_TEMP/p281-ssv6051-start"
           cmp plastron/buildroot/board/p281/rootfs-overlay/etc/init.d/p281-ssv6051 "$RUNNER_TEMP/p281-ssv6051-start"
+          grep -Eq 'squashfs-root/usr/sbin/p281-audio$' "$RUNNER_TEMP/p281-rootfs.txt"
           python3 - <<'PY'
           from pathlib import Path
 

@@ -14,6 +14,7 @@
 # Mount the card before reporting crashes or starting its launcher.
 ::sysinit:/etc/init.d/datapart start
 ::sysinit:/bin/sh /etc/init.d/p281-ssv6051
+::sysinit:/usr/sbin/p281-audio
 ::sysinit:/usr/sbin/crashlog
 ::sysinit:/etc/init.d/zyperos start
 ::sysinit:/bin/mkdir -p /run/lock/subsys

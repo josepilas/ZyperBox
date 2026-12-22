@@ -29,7 +29,9 @@ setenv zy_dtb
 # HDMI-A-1 (drivers/gpu/drm/meson/meson_dw_hdmi.c), the driver runs 480i to
 # 1080p60. A TV of another shape is told nothing: the launcher draws on as
 # the mode it is given (src/device/p281.c says so in its log).
-setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 video=HDMI-A-1:1280x720@60e panic=10 loglevel=7"
+# The GXBB driver has no shutdown callback. The watchdog core's reboot
+# notifier stops hardware watchdogs on an orderly halt/power-off.
+setenv zy_args "rootfstype=squashfs ro rootwait console=ttyAML0,115200 console=tty0 video=HDMI-A-1:1280x720@60e panic=10 loglevel=7 watchdog.stop_on_reboot=1"
 # The tester's own settings, KEY=VALUE lines (zy_board=, zy_dtb=, zy_root=,
 # zy_args=), read over the ones above. Loaded where the kernel goes next,
 # as nothing else is there yet, the R36S's way (board/r36s/boot-prelude.cmd).
