@@ -600,9 +600,18 @@ sandbox with the dev headers the home machine lacked).
   outside root A are identical. Raw image SHA256
   `fedfb12dcd3e4b4e726cfe866a5f87c4071f269fd92dd3cf12d1139f96da517c`,
   root A `f92b97744ff1d6192f4e8588878deb231d8a04067f8f3fbeb648bc3af7901437`.
-  The card update is pending elevated write verification. The official
-  integrated build is still running from session 16's source; the new
-  audio/boot improvements will require a refreshed official artifact.
+  The elevated writer backed up the old root A, installed the complete
+  512 MiB slot and verified readback against the hash above. Three new
+  FAT boot scripts were individually backed up, written and verified;
+  P282 selection and slot state were preserved. Restored the original
+  diagnostic device script, archived the temporary diagnostic markers
+  and executable, and flushed both volumes. The card now awaits the
+  one-time AV activation and sound/Wi-Fi/shutdown/cold-boot test.
+  The previous official run `51109687443` rebuilt all fourteen vendor
+  artifacts successfully and saved its cache; the image failed at GCC15
+  compiling `sysmenu_screen.c` because `remember_place()` was missing its
+  declaration. Included its existing `place.h` header. The next run can
+  reuse those fresh vendor artifacts and the verified cache.
 
 - **2026-12-22** (session 16, power-loss recovery; resumes the December 18
   test): the maintainer confirmed

@@ -41,6 +41,7 @@
 #include "nowplaying_screen.h"
 #include "osdbar.h"
 #include "panel.h"
+#include "place.h"
 #include "ds/hover.h"
 #include "hover_sweep.h"
 #include "lights_screen.h"   /* Language's page and what its cursor shows */
