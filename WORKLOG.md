@@ -625,6 +625,12 @@ sandbox with the dev headers the home machine lacked).
   for an interim root slot update. Its actual radio association remains
   untested. A full make-based preview build will follow through CI with
   the workflow's source compatibility and product verification gates.
+  The full integrated build is running at
+  [51109687443](https://github.com/josepilas/ZyperBox/actions/runs/51109687443),
+  source `568c0327e4e2afacead067485e38d774acdca6dc`, automatic publication
+  disabled. The older per-core vendor artifacts expired, so CI rebuilds
+  them as needed. The exact cache/config/source guard checks pass; the
+  image and SSV6051 rootfs validation gates are enabled.
 
 - **2026-12-18** (session 15, resumed after power loss): the maintainer
   requests the card, repository and corrective release updated, adds a
