@@ -566,6 +566,30 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-18/19** (session 16, power-loss recovery): the maintainer confirmed
+  Home now opens the menu and asked for software shutdown as the immediate
+  priority. Power off and Restart to Android are implemented on the System
+  tab; the latter commits an atomic restart flag for the normal factory
+  boot path. All eight translations, menu/profile/platform tests and the
+  native application build passed. The emergency MENU+START helper now
+  watches for removable controllers and clears its chord on replacement;
+  native and ARM64 tests also replay the real Home input and trigger noise.
+  The returned SDIO probe after loading both existing modules reports
+  `mmc2:0001:1`, SDIO ID `3030:3030` (SSV6051) at 3.86 seconds. This is
+  the first verified internal radio identity. Buildroot driver/firmware
+  integration is being prepared from the pinned surveyed source.
+  The P281 Diatom port now discovers Meson's connected HDMI controller
+  and uses GLES2-compatible shaders and uploads. Native P281, Pixel 2
+  and R36S port compilation, Mesa software GLES2 framebuffer/filter
+  tests, and DRM enumeration tests pass. The previously shipped SNES9x
+  2010 core was exercised locally against the maintainer's Super Mario
+  World ROM using Cortex-A53 QEMU and the delivered ARM64 runtime: 600
+  frames, 261 distinct pictures, 434 multicolor pictures, 319796 audio
+  frames and 600 input polls. That establishes core execution; HDMI
+  presentation, game controls and audio on the actual MXQ still need a
+  physical test. The corrective preview remains a draft while the
+  integrated image and card installation are completed.
+
 - **2026-12-18** (session 15, resumed after power loss): the maintainer
   requests the card, repository and corrective release updated, adds a
   failed Super Mario World test, and asks for every reported issue to be

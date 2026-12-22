@@ -2,7 +2,8 @@
 /* P281's actual evdev discovery and axis decoder, using real inotify on a
  * temporary /dev tree and fake ioctl capabilities/ranges (no uinput/root).
  * Linux: cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror \
- *   tools/p281-input-check.c -o /tmp/p281-input-check && /tmp/p281-input-check
+ *   tools/p281-input-check.c src/inengine.c src/stickpad.c \
+ *   src/device/p281_profile.c -o /tmp/p281-input-check && /tmp/p281-input-check
  */
 #include <assert.h>
 #include <fcntl.h>
@@ -19,19 +20,41 @@
 
 static int fake_open(const char *, int, ...);
 static int fake_ioctl(int, unsigned long, ...);
+static ssize_t fake_read(int, void *, size_t);
 #define open fake_open
 #define ioctl fake_ioctl
+#define read fake_read
 #include "../src/device/p281_evdev.h"
+#include "zyhome_p281.h"
 #undef open
 #undef ioctl
+#undef read
+#include "../src/device/p281_input.h"
+#include "../src/inengine.h"
 
 enum { KEYBOARD, WIRED, WIRELESS, BUTTONS_ONLY, OFFSET_TRIGGERS };
 typedef struct { dev_t dev; ino_t ino; int kind; bool available; } fake_device;
-static fake_device devices[16];
+static fake_device devices[32];
 static int device_count;
 static char input_directory[PATH_MAX];
 static struct input_absinfo axes[ABS_CNT];
 static bool axis_known[ABS_CNT];
+
+/* Regular files supply the fixture's events; an empty evdev queue returns
+ * EAGAIN, unlike a regular file's EOF. Leave the real inotify fd alone. */
+static ssize_t fake_read(int fd, void *out, size_t size)
+{
+	ssize_t length = read(fd, out, size);
+	struct stat info;
+
+	if (length != 0 || fstat(fd, &info) < 0) return length;
+	for (int i = device_count - 1; i >= 0; i--)
+		if (devices[i].dev == info.st_dev && devices[i].ino == info.st_ino) {
+			errno = EAGAIN;
+			return -1;
+		}
+	return length;
+}
 
 static fake_device *device_of(int fd)
 {
@@ -70,6 +93,7 @@ static int fake_ioctl(int fd, unsigned long request, ...)
 	memset(out, 0, _IOC_SIZE(request));
 	if (number == _IOC_NR(EVIOCGBIT(EV_KEY, 0))) {
 		bit(out, device->kind == KEYBOARD ? KEY_A : BTN_SOUTH);
+		if (device->kind != KEYBOARD) { bit(out, BTN_MODE); bit(out, BTN_START); }
 		if (device->kind == WIRELESS) {
 			bit(out, BTN_DPAD_LEFT); bit(out, BTN_DPAD_RIGHT);
 			bit(out, BTN_DPAD_UP); bit(out, BTN_DPAD_DOWN);
@@ -192,6 +216,121 @@ static void mapping_checks(p281_evdev *pad)
 	p281_evdev_absolute(pad, ABS_HAT0X, 0, &keys, key);
 }
 
+static void send_event(const char *name, unsigned short type, unsigned short code, int value)
+{
+	char path[PATH_MAX];
+	struct input_event event = { .type = type, .code = code, .value = value };
+	int fd;
+
+	assert(snprintf(path, sizeof path, "%s/%s", input_directory, name) < (int)sizeof path);
+	fd = open(path, O_WRONLY | O_APPEND);
+	assert(fd >= 0 && write(fd, &event, sizeof event) == sizeof event);
+	assert(close(fd) == 0);
+}
+
+static void home_checks(void)
+{
+	char dev[] = "/tmp/zyperbox-home-XXXXXX";
+	const dev_input input = P281_INPUT;
+	zyhome_p281 home = ZYHOME_P281_INIT;
+
+	assert(mkdtemp(dev));
+	assert(snprintf(input_directory, sizeof input_directory, "%s/input", dev) < (int)sizeof input_directory);
+	assert(zyhome_p281_start(&home, dev) == 0 && home.pad.fd < 0);
+	assert(zyhome_p281_update(&home, &input, 0) == 0);
+	assert(mkdir(input_directory, 0700) == 0);
+	node("event100", KEYBOARD, true);
+	assert(zyhome_p281_update(&home, &input, 0) == 0 && home.pad.fd < 0);
+	node("event101", WIRED, true);
+	assert(zyhome_p281_update(&home, &input, 0) == 0 && home.pad.fd >= 0);
+	send_event("event101", EV_KEY, BTN_MODE, 1);
+	assert(zyhome_p281_update(&home, &input, 100) == 0);
+	send_event("event101", EV_KEY, BTN_START, 1);
+	assert(zyhome_p281_update(&home, &input, 200) == 0);
+	assert(zyhome_p281_update(&home, &input, 1199) == 0);
+	assert(zyhome_p281_update(&home, &input, 1200) == 1);
+	assert(zyhome_p281_update(&home, &input, 5000) == 0);
+	remove_node("event101");
+	assert(zyhome_p281_update(&home, &input, 6000) == 0 && home.pad.fd < 0);
+	assert(!home.chord.menu && !home.chord.start && !home.chord.fired);
+	node("event102", WIRELESS, true);
+	assert(zyhome_p281_update(&home, &input, 6000) == 0 && home.pad.fd >= 0);
+	/* A new pad's START cannot combine with the removed one's held MENU. */
+	send_event("event102", EV_KEY, BTN_START, 1);
+	assert(zyhome_p281_update(&home, &input, 6100) == 0);
+	assert(zyhome_p281_update(&home, &input, 9000) == 0);
+	send_event("event102", EV_KEY, BTN_MODE, 1);
+	assert(zyhome_p281_update(&home, &input, 9100) == 0);
+	/* Lost reports invalidate a pending chord and its queued stale edges. */
+	send_event("event102", EV_SYN, SYN_DROPPED, 0);
+	send_event("event102", EV_KEY, BTN_START, 1);
+	send_event("event102", EV_SYN, SYN_REPORT, 0);
+	assert(zyhome_p281_update(&home, &input, 9200) == 0);
+	assert(zyhome_p281_update(&home, &input, 12000) == 0);
+	send_event("event102", EV_KEY, BTN_MODE, 1);
+	send_event("event102", EV_KEY, BTN_START, 1);
+	assert(zyhome_p281_update(&home, &input, 12100) == 0);
+	assert(zyhome_p281_update(&home, &input, 13100) == 1);
+	p281_evdev_stop(&home.pad);
+	remove_node("event102");
+	remove_node("event100");
+	assert(rmdir(input_directory) == 0 && rmdir(dev) == 0);
+	puts("P281 zyhome: no-pad startup, late pairing, held chord, replacement and dropped reports passed");
+}
+
+typedef struct { inengine engine; bool menu_down, menu_pressed; int taps; } menu_test;
+static void menu_set(void *context, in_button button, bool down)
+{
+	menu_test *test = context;
+	if (button == IN_MENU) test->menu_down = down;
+}
+static void menu_press(void *context, in_button button)
+{
+	menu_test *test = context;
+	if (button == IN_MENU) { test->menu_pressed = true; test->taps++; }
+}
+static void menu_hand(void *context, in_button button, bool down) { (void)context; (void)button; (void)down; }
+static bool menu_take(in_button button) { return button == IN_L1 || button == IN_L2; }
+static ie_sink menu_sink(menu_test *test) { return (ie_sink){ test, menu_set, menu_set, menu_press, menu_hand }; }
+static void menu_key(void *context, int code, int value)
+{
+	menu_test *test = context;
+	ie_sink sink = menu_sink(test);
+	assert(ie_key(&test->engine, &sink, code, value));
+}
+
+static void menu_checks(p281_evdev *pad)
+{
+	menu_test test = { 0 };
+	const device_profile *profile = &device_profile_p281;
+
+	assert(ie_code(profile, BTN_MODE) == IN_MENU);
+	ie_init(&test.engine, profile);
+	test.engine.take = menu_take;
+	menu_key(&test, BTN_MODE, 1);
+	assert(test.menu_down && !test.menu_pressed);
+	/* The fresh hardware log reports repeated 0/10 trigger noise during
+	 * a Home hold. Its 0..255 range must never create an L2 chord. */
+	for (int i = 0; i < 4; i++) {
+		assert(p281_evdev_absolute(pad, ABS_Z, 10, &test, menu_key));
+		assert(p281_evdev_absolute(pad, ABS_Z, 0, &test, menu_key));
+	}
+	assert(ie_due(&test.engine) == IN_NONE);
+	menu_key(&test, BTN_MODE, 0);
+	assert(!test.menu_down && test.menu_pressed && test.taps == 1);
+	/* menu_run flushes the engine and clears in_state before its first
+	 * fresh poll: a stale release cannot immediately close the new menu. */
+	ie_forget(&test.engine);
+	test.menu_pressed = false;
+	menu_key(&test, BTN_MODE, 0);
+	assert(!test.menu_pressed && test.taps == 1);
+	/* A short Home tap queued entirely within one read still presses MENU. */
+	menu_key(&test, BTN_MODE, 1);
+	menu_key(&test, BTN_MODE, 0);
+	assert(!test.menu_down && test.menu_pressed && test.taps == 2);
+	puts("P281 MENU: actual profile, noisy trigger hold, queued tap and menu-entry flush passed");
+}
+
 int main(void)
 {
 	char dev[] = "/tmp/zyperbox-input-XXXXXX", old[PATH_MAX], renamed[PATH_MAX];
@@ -218,6 +357,7 @@ int main(void)
 	assert(axis_known[ABS_X] && axis_known[ABS_Y] && axis_known[ABS_RX] && axis_known[ABS_RY]);
 	assert(axes[ABS_X].value == 8192 && axes[ABS_X].minimum == -32768 && axes[ABS_X].maximum == 32767 && axes[ABS_X].flat == 128);
 	mapping_checks(&pad);
+	menu_checks(&pad);
 	selected = pad.fd;
 	node("event0", BUTTONS_ONLY, true);
 	changes(&pad);
@@ -270,5 +410,6 @@ int main(void)
 	remove_node("event777");
 	assert(rmdir(input_directory) == 0 && rmdir(dev) == 0);
 	puts("P281 input: late discovery, receiver mode changes, attrib, removal, replacement, ranges, hats and triggers passed");
+	home_checks();
 	return 0;
 }

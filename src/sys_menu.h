@@ -160,6 +160,7 @@ typedef enum {
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS,
+	PM_POWEROFF, PM_ANDROID,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
 	PM_ABOUT, PM_CONTROLS, PM_TOUR,
@@ -300,14 +301,10 @@ typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM
  * Album Art row. */
 int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
 
-/* 40: the ZyperOS menu reached 24 with Developer Mode, Random Game made 25,
- * and the two USB rows (USB Device, USB Accessories) 29 in all; 1.0.5's
- * Auto Hours, Theme, Screensaver and Shader made 34, every tab's rows
- * together (a tab shows its own, but the build for every tab, PT_TABS, holds
- * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 is
- * room again. The menu runner holds MENU_RUN_ROWS (main.c), which must stay
- * at least this. */
-#define MENU_MAX_ROWS 44
+/* The largest menu determines the caller's storage, including PT_TABS,
+ * which builds all firmware rows together. Keep the runner's independent
+ * capacity guard as well. */
+#define MENU_MAX_ROWS ((int)PM_ROWS > (int)SM_ROWS ? (int)PM_ROWS : (int)SM_ROWS)
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -385,6 +382,8 @@ typedef struct {
 	 * it gets the Brick. */
 	bool        no_wifi;
 	bool        no_bt;
+	bool        no_poweroff;
+	bool        no_android;
 	/* Files move over the USB cable rather than Wi-Fi (plat_cable_way), so
 	 * the transfer row stays without a radio, under its cable name. */
 	bool        cable_xfer;

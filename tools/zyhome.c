@@ -160,6 +160,30 @@ static void go_home(void)
 	signal_named("diatom", SIGKILL);
 }
 
+#ifdef ZYPEROS_P281_INPUT_H
+#include "zyhome_p281.h"
+
+int main(void)
+{
+	zyhome_p281 home = ZYHOME_P281_INIT;
+
+	signal(SIGPIPE, SIG_IGN);
+	if (zyhome_p281_start(&home, "/dev") < 0) {
+		fprintf(stderr, "zyhome: cannot watch gamepads: %s\n", strerror(errno));
+		return 1;
+	}
+	for (;;) {
+		int due = zyhome_p281_update(&home, &g_input, now_ms());
+
+		if (due > 0) { go_home(); continue; }
+		if (due < 0 || (zyhome_p281_wait(&home, now_ms()) < 0 && errno != EINTR)) {
+			fprintf(stderr, "zyhome: gamepad watch failed: %s\n", strerror(errno));
+			p281_evdev_stop(&home.pad);
+			return 1;
+		}
+	}
+}
+#else
 int main(void)
 {
 	struct pollfd fds[MAX_PADS];
@@ -219,3 +243,4 @@ int main(void)
 		if (zychord_due(&c, now_ms())) go_home();
 	}
 }
+#endif

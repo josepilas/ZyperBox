@@ -53,6 +53,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
 		if (u->no_bt && r == PM_BT) continue;
+		if (u->no_poweroff && r == PM_POWEROFF) continue;
+		if (u->no_android && r == PM_ANDROID) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
@@ -92,6 +94,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_POWER: case PM_SLEEP:
+	case PM_POWEROFF: case PM_ANDROID:
 	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
 	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR:
@@ -785,6 +788,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_CHANNEL]      = (menu_row){ T(S_UPDATE_CHANNEL),
 	                                   u->update_test ? T(S_UPDATE_CHANNEL_TEST) : T(S_UPDATE_CHANNEL_STABLE), true };
 	full[PM_ABOUT]        = (menu_row){ T(S_SYSMENU_ABOUT), NULL, true  };
+	full[PM_POWEROFF]     = (menu_row){ T(S_POWER_MENU_OFF), NULL, true };
+	full[PM_ANDROID]      = (menu_row){ T(S_POWER_MENU_ANDROID), NULL, true };
 	/* Any game by its name, typed (src/search.h) */
 	full[PM_SEARCH]       = (menu_row){ T(S_SYSMENU_SEARCH), NULL, true  };
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;

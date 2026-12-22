@@ -564,6 +564,9 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
 
 void plat_request_poweroff(void);   /* shared: platform.c */
 void plat_request_reboot(void);   /* shared: platform.c */
+/* Request a restart through the device's retained Android bootloader.
+ * False leaves the launcher running. Default: unavailable. */
+bool plat_request_android(void);   /* optional: false */
 
 /* The two level scales, stated once. ZyperOS shares them verbatim with
  * launch.sh and with Diatom, so a level crossing the socket needs no

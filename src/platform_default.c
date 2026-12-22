@@ -29,6 +29,8 @@
 
 #define PLAT_DEFAULT __attribute__((weak))
 
+PLAT_DEFAULT bool plat_request_android(void) { return false; }
+
 /* ---- the screen ---- */
 
 /* No still for plastron's splash to hold while a port loads */

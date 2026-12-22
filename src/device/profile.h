@@ -177,6 +177,10 @@ typedef struct device_profile {
 	 * on such a device is the field's one use that touches src/main.c, and
 	 * it waits (WORKLOG.md, "Phase 4's design decision") */
 	bool battery;
+	/* Explicit menu actions where a device needs a software power control
+	 * or can restart through its retained Android factory bootloader. */
+	bool power_menu;
+	bool android_boot;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */

@@ -238,7 +238,7 @@ $(BUILD)/p8fx.so: $(P8FX_SRC) src/p8fx.h src/strength.h src/i18n_ids.h diatom/po
 # from its input table (src/device/<id>_input.h, its value <ID>_INPUT), which
 # may be its backend's (the Smart Pro's includes brick_input.h)
 ZYHOME_INPUT := $(shell echo $(DEVICE) | tr a-z A-Z)_INPUT
-$(BUILD)/zyhome: tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
+$(BUILD)/zyhome: tools/zyhome.c tools/zychord.h tools/zyhome_p281.h src/device/p281_evdev.h src/ctl.c src/ctl.h \
                  src/device/$(DEVICE)_input.h $(wildcard src/device/$(ZYDEV_BACKEND)_input.h) \
                  src/device/devinput.h src/device/evcode.h
 	mkdir -p $(BUILD)

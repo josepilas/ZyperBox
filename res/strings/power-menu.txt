@@ -1,0 +1,34 @@
+# Software power controls for devices without a dedicated power button.
+
+[power.menu_off]
+note = System menu action: save and shut down the device
+en = Power off
+zh-Hans = 关机
+es = Apagar
+pt-BR = Desligar
+fr = Éteindre
+de = Ausschalten
+it = Spegni
+ja = 電源を切る
+
+[power.menu_android]
+note = System menu action: restart into the box's stock Android system
+en = Restart to Android
+zh-Hans = 重启至 Android
+es = Reiniciar en Android
+pt-BR = Reiniciar no Android
+fr = Redémarrer sur Android
+de = Zu Android neu starten
+it = Riavvia in Android
+ja = Android で再起動
+
+[power.menu_android_failed]
+note = Restart request could not be created; the menu stays open
+en = Could not restart to Android.
+zh-Hans = 无法重启至 Android。
+es = No se pudo reiniciar en Android.
+pt-BR = Não foi possível reiniciar no Android.
+fr = Impossible de redémarrer sur Android.
+de = Neustart zu Android fehlgeschlagen.
+it = Impossibile riavviare in Android.
+ja = Android で再起動できませんでした。

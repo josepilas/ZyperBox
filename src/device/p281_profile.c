@@ -66,6 +66,8 @@ static const char *const p281_zones[] = { "cpu-thermal", NULL };
 
 const device_profile device_profile_p281 = {
 	.id = "p281",
+	.power_menu = true,
+	.android_boot = true,
 	.name = "P281 TV box",
 	/* As one device names another: the board, as the boxes' own firmware
 	 * names it (P281, P282) */

@@ -1142,6 +1142,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.ssid  = ss;
 	u.games = screen == SCREEN_GAMES;
 	u.no_wifi = !plat_has_wifi();
+	u.no_poweroff = !plat_profile()->power_menu;
+	u.no_android = !plat_profile()->android_boot;
 	u.no_bt   = !plat_has_bluetooth();
 	/* USB File Transfer over the cable, or over a phone's tethering */
 	u.cable_xfer = xfer_link_up();
@@ -2764,6 +2766,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * fewer of them, and the same list the build used says which is which. */
 	{
 		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
+		               .no_poweroff = !plat_profile()->power_menu,
+		               .no_android = !plat_profile()->android_boot,
 		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 		               .no_developer = !dev_offered(),
 		               .no_lights = !plat_side_light_parts(),
@@ -3040,6 +3044,20 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
 	case PM_WIFI:         wifi_screen(a); break;
+	case PM_POWEROFF:
+		power_off(a);
+		return MENU_DONE;
+	case PM_ANDROID:
+		if (!plat_request_android()) {
+			menu_row rows[] = {{ T(S_POWER_MENU_ANDROID_FAILED), NULL, false }};
+			timed_message(a, T(S_POWER_MENU_ANDROID), rows, 1, menu_std_width(a), MENU_ZYPEROS);
+			return MENU_CHANGED;
+		}
+		remember_place(a);
+		book_keep(true);
+		plat_backlight(false, "restart to Android");
+		a->running = false;
+		return MENU_DONE;
 	/* A game from every system: the menu closes and it starts */
 	case PM_RANDOM:
 		if (!random_pick(a, true, &g_pick.shelf, &g_pick.game)) break;
@@ -3096,6 +3114,8 @@ void zyperos_menu_for(app *a, int screen)
 
 	if (st.tabs) {
 		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
+		               .no_poweroff = !plat_profile()->power_menu,
+		               .no_android = !plat_profile()->android_boot,
 		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 		               .no_developer = !dev_offered(),
 		               .no_lights = !plat_side_light_parts(),

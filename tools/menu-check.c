@@ -4091,6 +4091,27 @@ static void option_choices(void)
 	ck(found, "MENU's table reaches the Screensaver row's place");
 }
 
+static void software_power_rows(void)
+{
+	sys_ui u = { .tab = PT_SYSTEM };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	int n = sys_menu_build(&u, rows, &b, &heading);
+	ck(sys_menu_tab_of(PM_POWEROFF) == PT_SYSTEM && sys_menu_tab_of(PM_ANDROID) == PT_SYSTEM,
+	   "software power actions belong to System");
+	ck(has_label(rows, n, "Power off") && has_label(rows, n, "Restart to Android"),
+	   "box power actions are present when offered");
+	u.no_android = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(has_label(rows, n, "Power off") && !has_label(rows, n, "Restart to Android"),
+	   "Android availability does not remove shutdown");
+	u.no_poweroff = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!has_label(rows, n, "Power off") && !has_label(rows, n, "Restart to Android"),
+	   "devices without the actions keep their existing menu");
+}
+
 int main(void)
 {
 	option_choices();
@@ -4140,6 +4161,7 @@ int main(void)
 	rumble_row();
 	charge_row();
 	power_row();
+	software_power_rows();
 	sticks_row();
 	lstick_not_in_menu();
 	homesys_rows();

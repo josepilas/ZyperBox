@@ -924,7 +924,7 @@ done
 if [ $FAILS -ge 5 ]; then start_failed; else rm -f "$START_FAILED"; fi
 if [ -f /tmp/zyperos_reboot ]; then
 	sync
-	echo "restart for System Update" >> "$LOG"
+	echo "restart requested" >> "$LOG"
 	reboot
 else
 	# For the start after. A charger plugged in from here on comes while the

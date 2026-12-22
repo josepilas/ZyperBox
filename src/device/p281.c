@@ -50,6 +50,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include "p281_evdev.h"
+#include "p281_power.h"
 
 /* The card mount and payload layout are plastron's datapart and launch.sh
  * contract; device.sh keeps this box's settings in .userdata/p281. */
@@ -489,6 +490,9 @@ static void poll_fd(int fd, in_state *st)
 		} else if (ev.type == EV_KEY) {
 			if (dbg_input) fprintf(stderr, "[in] code=%d val=%d\n", ev.code, ev.value);
 			plat_in_key(st, ev.code, ev.value);
+			if (dbg_input && dev_button_of_code(&plat_profile()->input, ev.code) == IN_MENU)
+				fprintf(stderr, "[in] MENU raw=%d down=%d pressed=%d\n", ev.value,
+				        st->down[IN_MENU], st->pressed[IN_MENU]);
 		}
 	}
 	error = length < 0 ? errno : 0;
@@ -630,6 +634,19 @@ void plat_backlight_dim(bool dim)
 }
 
 /* ---- power, temperature, the network ---------------------------------------- */
+
+bool plat_request_android(void)
+{
+	/* Stock GXL's ordinary boot command is storeboot (Android). The AV
+	 * recovery path alone enters our SD chain; request a normal reboot,
+	 * with no bootloader environment or internal storage modifications. */
+	if (!p281_android_request(plat_flag(ZYPEROS_REBOOT_FLAG))) {
+		perror("power: Android restart request");
+		return false;
+	}
+	fprintf(stderr, "power: restart to the factory Android boot path requested\n");
+	return true;
+}
 
 /* Mains power (the profile's `battery`): no gauge to read, ever. The
  * launcher asks nothing (battery_now), and this answers false for whatever
