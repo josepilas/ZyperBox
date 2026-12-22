@@ -566,7 +566,8 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
-- **2026-12-18/19** (session 16, power-loss recovery): the maintainer confirmed
+- **2026-12-22** (session 16, power-loss recovery; resumes the December 18
+  test): the maintainer confirmed
   Home now opens the menu and asked for software shutdown as the immediate
   priority. Power off and Restart to Android are implemented on the System
   tab; the latter commits an atomic restart flag for the normal factory
@@ -589,6 +590,21 @@ sandbox with the dev headers the home machine lacked).
   presentation, game controls and audio on the actual MXQ still need a
   physical test. The corrective preview remains a draft while the
   integrated image and card installation are completed.
+  The immediate power-menu update was built locally for Cortex-A53 from
+  `bcc68b9` with all 1339 source inputs matched to the checkout and the
+  verified image's runtime libraries used for linking. The complete
+  launcher and emergency helper passed eager target-loader binding under
+  QEMU; the launcher's ALSA null-device exercise passed. On December 22
+  the card received `zyperos.elf` (SHA256
+  `792ed65e2ffac5bb24972e9f00b14e8b1438bd91cddaba99604400f0afb760cf`),
+  `zyhome` (`2b4b1fab9e6a5a644156af0651544f9dde9a16c9cbd21522aa670a5ce9ea5df0`)
+  and the matching `launch.sh`. All three originals and `.files` were
+  backed up locally before copying; the three new files and manifest were
+  readback-verified and the data volume flushed. The user can now reach
+  Power off and Restart to Android under Menu > System on the next boot.
+  Physical confirmation still pending. The SSV6051 firmware pair has
+  also been placed and hash-checked on the owner's card under
+  `Firmware/ssv6051`; the matching driver must still be installed.
 
 - **2026-12-18** (session 15, resumed after power loss): the maintainer
   requests the card, repository and corrective release updated, adds a
