@@ -37,6 +37,15 @@
 #ifndef RK_STICKS
 #define RK_STICKS 0
 #endif
+#ifndef RK_GLES_MAJOR
+#define RK_GLES_MAJOR 3
+#endif
+#ifndef RK_DRM_OPEN
+#define RK_DRM_OPEN() open("/dev/dri/card0", O_RDWR | O_CLOEXEC)
+#endif
+#ifndef RK_KMS_CONNECTOR
+#define RK_KMS_CONNECTOR(c) true
+#endif
 /* The dead middle the launcher takes out of the left stick before it moves
  * as the d-pad (its src/device/<handheld>_input.h), for Diatom's stick as
  * the d-pad (diatom_port_input_lstick): none past the axis's flat unless the
@@ -166,6 +175,12 @@ static int                 g_gamma_lift;
 #define PORT_NAME RK_PORT
 
 #include "gles_state.h"
+#ifdef RK_GLES_HEADER
+#include RK_GLES_HEADER
+#endif
+#ifdef RK_DRM_HEADER
+#include RK_DRM_HEADER
+#endif
 
 /* ---------- the overlay and the level bar ----------------------------------- */
 
@@ -950,11 +965,11 @@ static bool gl_start(void)
 	static const EGLint config_attribs[] = {
 		EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
 		EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
-		EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+		EGL_RENDERABLE_TYPE, RK_GLES_MAJOR == 2 ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_ES3_BIT,
 		EGL_NONE
 	};
 	static const EGLint context_attribs[] = {
-		EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE
+		EGL_CONTEXT_MAJOR_VERSION, RK_GLES_MAJOR, EGL_NONE
 	};
 	PFNEGLGETPLATFORMDISPLAYEXTPROC get_platform_display =
 		(PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
@@ -995,7 +1010,7 @@ static bool gl_start(void)
 	                                       (EGLNativeWindowType)g_gbm_surface, NULL);
 	if (g_egl_context == EGL_NO_CONTEXT || g_egl_surface == EGL_NO_SURFACE ||
 	    !eglMakeCurrent(g_egl_display, g_egl_surface, g_egl_surface, g_egl_context)) {
-		diatom_port_log(DIATOM_LOG_ERROR, RK_PORT ": no GLES 3 context");
+		port_logf(DIATOM_LOG_ERROR, RK_PORT ": no GLES %d context", RK_GLES_MAJOR);
 		return false;
 	}
 
@@ -1404,15 +1419,23 @@ static void pad_resync(void)
 			g_buttons |= DIATOM_BIT(keymap[i].btn);
 }
 
+#ifdef RK_INPUT_HEADER
+#include RK_INPUT_HEADER
+#endif
+
 /* Normally found already, by jack_open's scan, which runs first. */
 static void input_open(void)
 {
+#ifdef RK_INPUT_HEADER
+	rk_input_open();
+#else
 	if (g_pad_fd < 0 || g_keys_fd < 0) input_scan();
 	if (g_pad_fd < 0)
 		diatom_port_log(DIATOM_LOG_WARN, RK_PORT ": no gamepad found; no game input");
 	if (g_keys_fd < 0)
 		diatom_port_log(DIATOM_LOG_WARN, RK_PORT ": no volume keys found");
 	pad_resync();
+#endif
 }
 
 /* The two volume keys, as level keys. What a key is, volume or brightness under
@@ -1432,15 +1455,23 @@ static struct {
 void diatom_port_input_poll(void)
 {
 	struct input_event ev[32];
+#ifndef RK_INPUT_HEADER
 	const uint32_t before = g_buttons;
+#endif
 	ssize_t n;
-	size_t i, k;
+	size_t i;
+#ifndef RK_INPUT_HEADER
+	size_t k;
+#endif
 
 	gain_jack_poll();
 
 	/* Every press since the last poll, a tap gone up again too
 	 * (diatom_port_input_pressed) */
 	g_pressed = 0;
+#ifdef RK_INPUT_HEADER
+	rk_input_poll();
+#else
 	while (g_pad_fd >= 0 && (n = read(g_pad_fd, ev, sizeof ev)) > 0) {
 		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
 			if (ev[i].type == EV_SYN && ev[i].code == SYN_DROPPED) {
@@ -1469,6 +1500,7 @@ void diatom_port_input_poll(void)
 	}
 	/* And a key a resync found down whose press was in the events dropped */
 	g_pressed |= g_buttons & ~before;
+#endif
 	sticks_log_reach();
 
 	/* The volume keys are level keys, never reported as buttons and never
@@ -1520,11 +1552,17 @@ void diatom_port_input_reset(void)
 {
 	struct input_event ev[32];
 
+#ifdef RK_INPUT_HEADER
+	rk_input_reset();
+#else
 	while (g_pad_fd >= 0 && read(g_pad_fd, ev, sizeof ev) > 0) { }
+#endif
 	while (g_keys_fd >= 0 && read(g_keys_fd, ev, sizeof ev) > 0) { }
 	memset(g_level_key, 0, sizeof g_level_key);
 	g_pressed = 0;
+#ifndef RK_INPUT_HEADER
 	pad_resync();
+#endif
 }
 
 /* ---------- levels: the hardware under them --------------------------------- */
@@ -1775,7 +1813,7 @@ static bool kms_find(void)
 	if (!res) return false;
 	for (i = 0; i < res->count_connectors && !conn; i++) {
 		drmModeConnector *c = drmModeGetConnector(g_drm_fd, res->connectors[i]);
-		if (c && c->connection == DRM_MODE_CONNECTED && c->count_modes > 0) conn = c;
+		if (c && c->connection == DRM_MODE_CONNECTED && c->count_modes > 0 && RK_KMS_CONNECTOR(c)) conn = c;
 		else drmModeFreeConnector(c);
 	}
 	if (!conn) { drmModeFreeResources(res); return false; }
@@ -1808,8 +1846,8 @@ bool diatom_port_init(diatom_port_caps *out)
 	g_input_debug   = getenv("DIATOM_INPUT_DEBUG") != NULL;
 	g_present_debug = getenv("DIATOM_PRESENT_DEBUG") != NULL;
 
-	g_drm_fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-	if (g_drm_fd < 0) { perror("open /dev/dri/card0"); return false; }
+	g_drm_fd = RK_DRM_OPEN();
+	if (g_drm_fd < 0) { perror(RK_PORT ": open KMS display"); return false; }
 	/* Opening the device while nobody holds master makes us master, and a
 	 * resident Diatom must not hold the display while the launcher draws.
 	 * Taken back at the first present. */
@@ -1906,7 +1944,11 @@ void diatom_port_shutdown(void)
 	 * as on the Brick. */
 	if (g_mixer_fd >= 0) { close(g_mixer_fd); g_mixer_fd = -1; }
 	evdev_rumble_close();
+#ifdef RK_INPUT_HEADER
+	rk_input_close();
+#else
 	if (g_pad_fd >= 0)   close(g_pad_fd);
+#endif
 	if (g_keys_fd >= 0)  close(g_keys_fd);
 	if (g_jack_fd >= 0)  close(g_jack_fd);
 	pthread_mutex_lock(&g_audio_dev_mx);

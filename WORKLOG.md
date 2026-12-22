@@ -605,6 +605,16 @@ sandbox with the dev headers the home machine lacked).
   Physical confirmation still pending. The SSV6051 firmware pair has
   also been placed and hash-checked on the owner's card under
   `Firmware/ssv6051`; the matching driver must still be installed.
+  The corrected Diatom program was then built locally for Cortex-A53
+  against the delivered ARM64 libraries. Target-loader eager binding and
+  its CLI start passed; native strict compilation and GLES2, DRM and
+  in-game input tests passed. It shares the removable pad decoder for
+  hats/triggers and clears/resynchronizes held input on loss. Its installed
+  SHA256 is `d60abfdd80a315e5459cbe0cc01c9ff550fb3d05873aedd15fa5c3a2b55de1ab`.
+  The original Diatom and manifest were backed up, the replacement and
+  updated manifest verified by readback, and the data volume flushed.
+  The maintainer is testing Super Mario World and the new Power off menu
+  together. GLES3-only GPU cores remain outside Mali-450's capabilities.
 
 - **2026-12-18** (session 15, resumed after power loss): the maintainer
   requests the card, repository and corrective release updated, adds a

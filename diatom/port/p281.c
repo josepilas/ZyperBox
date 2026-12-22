@@ -30,9 +30,9 @@
  *
  * Its panel is the HDMI mode the kernel's line fixes at 1280x720
  * (board/p281/boot-prelude.cmd), landscape as it is seen, so pixel2.c's
- * turn, which follows the panel's mode, is none here. Nothing of this port
- * was run on a box: the first test card's log says what holds
- * (docs/devices/p281.md, "A test card"). */
+ * turn, which follows the panel's mode, is none here. Physical boot logs
+ * prove Lima is render-only card0 and Meson owns the HDMI display; the
+ * presenter discovers that driver independently of registration order. */
 #define RK_PORT          "p281"
 #include "../../src/device/p281_input.h"
 #define RK_KEYS          P281_KEYS
@@ -46,5 +46,14 @@
 #define HUD_ZONE_A       "cpu-thermal"
 #define HUD_ZONE_B       ""
 #define HUD_BATTERY_FILE ""
+
+/* Lima renders, while Meson owns HDMI. The presenter uses the Mali-450's
+ * actual GLES2 API, with its own shader/upload frontend. */
+#define RK_DRM_HEADER "p281_drm.h"
+#define RK_DRM_OPEN() p281_drm_open()
+#define RK_KMS_CONNECTOR(c) ((c)->connector_type == DRM_MODE_CONNECTOR_HDMIA)
+#define RK_GLES_MAJOR 2
+#define RK_GLES_HEADER "p281_gles2.h"
+#define RK_INPUT_HEADER "p281_pad.h"
 
 #include "pixel2.c"

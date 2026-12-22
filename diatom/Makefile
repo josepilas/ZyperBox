@@ -725,6 +725,35 @@ $(CONFORM): $(OBJ) $(RC_OBJ) $(LZ4_OBJ) $(TOOLS_DIR)/allocwatch.o
 conform: $(CONFORM)
 .PHONY: conform
 
+# Linux host checks for the P281 presenter. GLES2 uses Mesa's surfaceless
+# software driver; neither check needs a DRM device, emulator core or ROM.
+P281_TEST_PKGS := sdl2 egl glesv2 gbm libdrm
+P281_TEST_FLAGS = $(shell pkg-config --cflags $(P281_TEST_PKGS))
+P281_TEST_LIBS = $(shell pkg-config --libs $(P281_TEST_PKGS))
+.PHONY: check-p281-drm check-p281-gles2 check-p281-input
+check-p281-drm: $(BUILD)/p281-drm-test
+	@$<
+
+$(BUILD)/p281-drm-test: test/p281_drm_test.c port/p281_drm.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Werror $(shell pkg-config --cflags libdrm) -o $@ $<
+
+check-p281-gles2: $(BUILD)/p281-gl-test
+	@LIBGL_ALWAYS_SOFTWARE=1 MESA_GLES_VERSION_OVERRIDE=2.0 $<
+
+$(BUILD)/p281-gl-test: test/p281_gl_test.c port/p281.c port/pixel2.c port/p281_gles2.h port/p281_drm.h port/p281_pad.h $(wildcard port/gles_*.h)
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter -Iinclude -Isrc $(P281_TEST_FLAGS) \
+	      -ffunction-sections -fdata-sections -o $@ $< -Wl,--gc-sections $(P281_TEST_LIBS) -lm -lpthread -ldl
+
+check-p281-input: $(BUILD)/p281-input-test
+	@$<
+
+$(BUILD)/p281-input-test: test/p281_input_test.c port/p281.c port/pixel2.c port/p281_pad.h ../src/device/p281_evdev.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter -Iinclude -Isrc $(P281_TEST_FLAGS) \
+	      -ffunction-sections -fdata-sections -o $@ $< -Wl,--gc-sections $(P281_TEST_LIBS) -lm -lpthread -ldl
+
 # At the END, after `all:` is established: an included .d file's first rule
 # would otherwise become the default goal, and `make` would silently build one
 # object and stop - which it did, on 2026-08-26, and looked exactly like the
