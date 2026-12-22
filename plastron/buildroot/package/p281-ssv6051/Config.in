@@ -1,0 +1,11 @@
+config BR2_PACKAGE_P281_SSV6051
+	bool "SSV6051 driver for P281/P282"
+	depends on BR2_aarch64
+	depends on BR2_LINUX_KERNEL
+	help
+	  Driver for the SSV6051 SDIO adapter (3030:3030), as identified
+	  by the physical MXQ/P282 card probe. Build it against the
+	  image's Linux kernel, using the X96 Mini timing-compatible
+	  upstream source. The card owner supplies the firmware and
+	  configuration files separately under Firmware/ssv6051 on the
+	  games partition; see board/p281/ssv6051-firmware.md.

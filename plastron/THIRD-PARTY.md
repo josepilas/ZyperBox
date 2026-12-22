@@ -174,6 +174,17 @@ Diatom's.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES 2.0 for the
   Mali-450, through Lima (`package/mesa3d-px2/`, Lima on and Panfrost off
   for this board).
+- **SSV6051 SDIO Wi-Fi driver**, iComm Semiconductor / South Silicon Valley
+  Microelectronics (2015), `package/p281-ssv6051/`: the source files state
+  GPL-3.0-or-later and the module declares Dual BSD/GPL. The pinned X96 Mini
+  DKMS archive is commit `e3469b9f8f876ec0c14cb08819f4220a45969d62` of
+  rayhanorigin's [driver tree](https://github.com/rayhanorigin/SV6051-SV6051P-WiFi-driver-for-Amlogic-S905W-X96-Mini-with-DKMS-support),
+  whose README carries MIT terms for its wrapper. The Buildroot package
+  rebuilds the module from source with that image's kernel and preserves its
+  existing Amlogic timing fix. The separately supplied Armbian firmware pair
+  has no located redistribution license and is not in the image. The owner's
+  installation path and exact file checksums are in
+  `buildroot/board/p281/ssv6051-firmware.md`.
 
 ## Files in this repository that aren't plastron's
 

@@ -615,6 +615,16 @@ sandbox with the dev headers the home machine lacked).
   updated manifest verified by readback, and the data volume flushed.
   The maintainer is testing Super Mario World and the new Power off menu
   together. GLES3-only GPU cores remain outside Mali-450's capabilities.
+  The SSV6051 Buildroot package now pins the surveyed X96 Mini driver,
+  rebuilds its module against the image's kernel, and starts it after the
+  data volume is mounted. It verifies and reads the owner's firmware from
+  `Firmware/ssv6051`; the release image carries the module and links.
+  Firmware redistribution permission was not located. The private card
+  already contains the verified separate firmware pair. The module was
+  also compiled against the existing card kernel's exact configuration
+  for an interim root slot update. Its actual radio association remains
+  untested. A full make-based preview build will follow through CI with
+  the workflow's source compatibility and product verification gates.
 
 - **2026-12-18** (session 15, resumed after power loss): the maintainer
   requests the card, repository and corrective release updated, adds a

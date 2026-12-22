@@ -1,0 +1,3 @@
+# Locally calculated from the pinned GitHub archive and its inner DKMS source.
+sha256  2aaef9a70881cc2e898e97ceac285f1076698403823894ece34d536306514532  p281-ssv6051-e3469b9f8f876ec0c14cb08819f4220a45969d62.tar.gz
+sha256  5821fa5b9553259b4efecf1b6b0ab25441da224da14dedc70ebba778d38f7617  ssv6051-1.0/ssv6051-generic-wlan.c

@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Called by P281/P282 init after the data card is mounted and before ZyperOS.
+set -eu
+
+firmware=/mnt/SDCARD/Firmware/ssv6051
+config=/run/p281-ssv6051-wifi.cfg
+
+# The board also supports builds with the optional package disabled.
+[ -L /lib/firmware/ssv6051-sw.bin ] || exit 0
+[ ! -d /sys/module/ssv6051 ] || exit 0
+
+# The owner's local firmware is optional. Other boards and cards without it
+# continue to use their existing USB or mainline SDIO Wi-Fi support.
+if [ ! -r "$firmware/ssv6051-sw.bin" ] || [ ! -r "$firmware/ssv6051-wifi.cfg" ]; then
+	echo "p281-ssv6051: firmware pair absent under Firmware/ssv6051" >&2
+	exit 0
+fi
+
+if ! (cd "$firmware" && sha256sum -c <<'CHECKSUMS'
+1885f3ea51a62b0773893f0eb86cab406bfec112976e230b9052449f457cb982  ssv6051-sw.bin
+577deee45b88f49d447996053628d2033d02100bacf41654c62e83cca98777ec  ssv6051-wifi.cfg
+CHECKSUMS
+); then
+	echo "p281-ssv6051: firmware pair does not match the documented version" >&2
+	exit 1
+fi
+
+# The original configuration uses Android's /data/wifimac. Keep its eFuse
+# preference and settings, and persist any generated MAC on the ZyperOS card.
+mkdir -p /mnt/SDCARD/.userdata/p281
+umask 077
+sed 's#^mac_output_path = .*#mac_output_path = /mnt/SDCARD/.userdata/p281/ssv6051-mac#' \
+	"$firmware/ssv6051-wifi.cfg" > "$config.tmp"
+mv -f "$config.tmp" "$config"
+
+# Registration binds the exact SDIO ID when the device is present, including
+# if Linux enumerates it after init. No polling or retry loop is needed.
+modprobe ssv6051

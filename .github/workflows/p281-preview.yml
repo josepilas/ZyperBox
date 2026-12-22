@@ -138,8 +138,20 @@ jobs:
             # every shared core input for all components.
             paths=(. ':(exclude)plastron' ':(exclude)tools/bootslow-check.c'
               ':(exclude)tools/p281-input-check.c'
+              ':(exclude)tools/p281-hw-probe.c' ':(exclude)tools/p281-power-check.c'
+              ':(exclude)tools/menu-check.c' ':(exclude)tools/zyhome.c' ':(exclude)tools/zyhome_p281.h'
+              ':(exclude)mk/cross.mk'
               ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h'
               ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh'
+              ':(exclude)src/device/p281_power.h' ':(exclude)src/device/p281_profile.c'
+              ':(exclude)src/device/profile.h' ':(exclude)src/platform.h' ':(exclude)src/platform_default.c'
+              ':(exclude)src/sys_menu.c' ':(exclude)src/sys_menu.h' ':(exclude)src/sysmenu_screen.c'
+              ':(exclude)src/i18n_ids.h' ':(exclude)res/strings/power-menu.txt' ':(exclude)sd/zyperos/launch.sh'
+              ':(exclude)diatom/port/p281.c' ':(exclude)diatom/port/pixel2.c'
+              ':(exclude)diatom/port/p281_drm.h' ':(exclude)diatom/port/p281_gles2.h'
+              ':(exclude)diatom/port/p281_pad.h' ':(exclude)diatom/test/p281_input_test.c'
+              ':(exclude)diatom/test/p281_gl_test.c' ':(exclude)diatom/test/p281_drm_test.c'
+              ':(exclude)diatom/Makefile' ':(exclude)LICENSING.md'
               ':(exclude)docs/devices/p281.md' ':(exclude)README.md'
               ':(exclude)WORKLOG.md' ':(exclude).github/workflows/p281-preview.yml')
             if [ "$COMPONENT" != dsperate ]; then
@@ -199,7 +211,7 @@ jobs:
           path: ${{ runner.temp }}/vendor-${{ matrix.component }}.tar
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
   image:
     name: P281 bootloader and SD card
@@ -249,6 +261,11 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/post-build.sh' \
             ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
             ':(exclude)plastron/buildroot/board/p281/rootfs-overlay/etc/inittab' \
+            ':(exclude)plastron/buildroot/board/p281/rootfs-overlay/etc/init.d/p281-ssv6051' \
+            ':(exclude)plastron/buildroot/Config.in' \
+            ':(exclude)plastron/buildroot/package/p281-ssv6051' \
+            ':(exclude)plastron/buildroot/board/p281/ssv6051-firmware.md' \
+            ':(exclude)plastron/THIRD-PARTY.md' \
             ':(exclude)plastron/buildroot/board/p281/u-boot/p281.config' \
             ':(exclude)plastron/buildroot/package/splash/splash.mk' \
             ':(exclude)plastron/buildroot/package/splash/p281' \
@@ -258,16 +275,30 @@ jobs:
             ':(exclude)tools/bootslow-check.c' \
             ':(exclude)tools/p281-input-check.c' \
             ':(exclude)tools/p281-hw-probe.c' \
+            ':(exclude)tools/p281-power-check.c' ':(exclude)tools/menu-check.c' \
+            ':(exclude)tools/zyhome.c' ':(exclude)tools/zyhome_p281.h' \
+            ':(exclude)mk/cross.mk' \
             ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h' \
             ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh' \
+            ':(exclude)src/device/p281_power.h' ':(exclude)src/device/p281_profile.c' \
+            ':(exclude)src/device/profile.h' ':(exclude)src/platform.h' ':(exclude)src/platform_default.c' \
+            ':(exclude)src/sys_menu.c' ':(exclude)src/sys_menu.h' ':(exclude)src/sysmenu_screen.c' \
+            ':(exclude)src/i18n_ids.h' ':(exclude)res/strings/power-menu.txt' \
+            ':(exclude)sd/zyperos/launch.sh' \
+            ':(exclude)diatom/port/p281.c' ':(exclude)diatom/port/pixel2.c' \
+            ':(exclude)diatom/port/p281_drm.h' ':(exclude)diatom/port/p281_gles2.h' \
+            ':(exclude)diatom/port/p281_pad.h' ':(exclude)diatom/test/p281_input_test.c' \
+            ':(exclude)diatom/test/p281_gl_test.c' ':(exclude)diatom/test/p281_drm_test.c' \
+            ':(exclude)diatom/Makefile' \
             ':(exclude)docs/devices/p281.md' ':(exclude)README.md' ':(exclude)WORKLOG.md' \
+            ':(exclude)LICENSING.md' \
             ':(exclude).github/workflows/p281-preview.yml'; then exit 0; fi
           compatible=$(python3 - "$previous_sha" <<'PY'
           import pathlib, re, subprocess, sys
           allowed = {
               "plastron/buildroot/configs/p281_defconfig": (
                   "BR2_LINUX_KERNEL_USE_DEFCONFIG=", "BR2_LINUX_KERNEL_DEFCONFIG=",
-                  "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG="),
+                  "BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=", "BR2_PACKAGE_P281_SSV6051="),
               "plastron/buildroot/board/p281/p281.config": (
                   "BR2_PACKAGE_SPLASH_FRAMES=", "BR2_PACKAGE_SPLASH_PICTURES=",
                   "BR2_ROOTFS_POST_BUILD_SCRIPT="),
@@ -316,6 +347,25 @@ jobs:
           old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{makefile}"], text=True)
           current = pathlib.Path(makefile).read_text()
           compatible &= without_bootloader_target(old) == without_bootloader_target(current)
+          # Only the new zyhome header prerequisites may change here. Compiler,
+          # ABI and architecture options in cross.mk still require a clean tree.
+          def original_zyhome_dependencies(text):
+              old = "$(BUILD)/zyhome: tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h " + chr(92) + "\n"
+              new = old.replace(" src/ctl.c", " tools/zyhome_p281.h src/device/p281_evdev.h src/ctl.c")
+              headers = [line for line in text.splitlines(keepends=True) if line.startswith("$(BUILD)/zyhome:")]
+              if len(headers) != 1 or headers[0] not in (old, new):
+                  raise SystemExit("Unexpected zyhome dependencies in cross.mk")
+              return text.replace(new, old)
+          cross = "mk/cross.mk"
+          old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{cross}"], text=True)
+          compatible &= original_zyhome_dependencies(old) == original_zyhome_dependencies(pathlib.Path(cross).read_text())
+          # Adding this independent kernel-module package does not change
+          # toolchain or other package configuration.
+          external = "plastron/buildroot/Config.in"
+          added = 'source "$BR2_EXTERNAL_PX2_PATH/package/p281-ssv6051/Config.in"\n'
+          old = subprocess.check_output(["git", "show", f"{sys.argv[1]}:{external}"], text=True)
+          current = pathlib.Path(external).read_text()
+          compatible &= old.replace(added, "") == current.replace(added, "")
           # post-image.sh now deliberately changes the FAT assembly. Its
           # old mode-only blob guard would reject safe package-cache reuse;
           # the current script regenerates and verifies the card every run.
@@ -331,7 +381,9 @@ jobs:
           if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/mesa3d-px2/mesa3d-px2.mk; then
             clean+=(mesa3d-px2-dirclean)
           fi
-          if ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/configs/p281_defconfig; then
+          old_linux_config=$(git show "$previous_sha:plastron/buildroot/configs/p281_defconfig" | grep '^BR2_LINUX_KERNEL_')
+          current_linux_config=$(grep '^BR2_LINUX_KERNEL_' plastron/buildroot/configs/p281_defconfig)
+          if [ "$old_linux_config" != "$current_linux_config" ]; then
             clean+=(linux-dirclean)
           elif ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/linux-p281.fragment; then
             # Buildroot's kconfig-package target merges the fragments again,
@@ -349,13 +401,18 @@ jobs:
             plastron/scripts/make-splash-frames.py; then
             clean+=(splash-dirclean)
           fi
-          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281.c src/device/p281_evdev.h \
-            src/device/p281_input.h sd/p281/device.sh; then
+          if ! git diff --quiet "$previous_sha" HEAD -- src sd res/strings mk/cross.mk \
+            tools/zyhome.c tools/zyhome_p281.h; then
             clean+=(zyperos-dirclean)
           fi
-          # Diatom's P281 port includes this header outside its own source tree.
-          if ! git diff --quiet "$previous_sha" HEAD -- src/device/p281_input.h; then
+          # Diatom includes launcher input/string headers outside its own tree.
+          if ! git diff --quiet "$previous_sha" HEAD -- diatom src/device/p281_input.h \
+            src/i18n_ids.h res/strings mk/cross.mk; then
             clean+=(diatom-dirclean)
+          fi
+          if git cat-file -e "$previous_sha:plastron/buildroot/package/p281-ssv6051/Config.in" && \
+             ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/p281-ssv6051; then
+            clean+=(p281-ssv6051-dirclean)
           fi
           echo "clean_targets=${clean[*]}" >> "$GITHUB_OUTPUT"
           echo 'restored=true' >> "$GITHUB_OUTPUT"
@@ -398,8 +455,14 @@ jobs:
       - name: Check removable controller input
         run: |
           cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror \
-            tools/p281-input-check.c -o "$RUNNER_TEMP/p281-input-check"
+            tools/p281-input-check.c src/inengine.c src/stickpad.c src/device/p281_profile.c \
+            -o "$RUNNER_TEMP/p281-input-check"
           "$RUNNER_TEMP/p281-input-check" 2>&1 | tee "$RUNNER_TEMP/p281-input-check.log"
+      - name: Check software restart requests
+        run: |
+          cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror \
+            tools/p281-power-check.c -o "$RUNNER_TEMP/p281-power-check"
+          "$RUNNER_TEMP/p281-power-check" 2>&1 | tee "$RUNNER_TEMP/p281-power-check.log"
       - name: Build the FIP bootloader
         run: make -C plastron p281-bootloader 2>&1 | tee "$RUNNER_TEMP/p281-bootloader.log"
       - name: Reconfigure repaired packages after restoring build state
@@ -426,6 +489,13 @@ jobs:
             /work/output-p281/host/bin/unsquashfs -cat /work/output-p281/images/rootfs.squashfs \
             etc/inittab > "$RUNNER_TEMP/p281-inittab"
           cmp plastron/buildroot/board/p281/rootfs-overlay/etc/inittab "$RUNNER_TEMP/p281-inittab"
+          grep -Eq 'squashfs-root/lib/modules/[^ ]+/[^ ]*/ssv6051\.ko' "$RUNNER_TEMP/p281-rootfs.txt"
+          grep -F 'squashfs-root/lib/firmware/ssv6051-sw.bin -> /mnt/SDCARD/Firmware/ssv6051/ssv6051-sw.bin' "$RUNNER_TEMP/p281-rootfs.txt"
+          grep -F 'squashfs-root/lib/firmware/ssv6051-wifi.cfg -> /run/p281-ssv6051-wifi.cfg' "$RUNNER_TEMP/p281-rootfs.txt"
+          docker run --rm -v plastron-work:/work:ro plastron-builder \
+            /work/output-p281/host/bin/unsquashfs -cat /work/output-p281/images/rootfs.squashfs \
+            etc/init.d/p281-ssv6051 > "$RUNNER_TEMP/p281-ssv6051-start"
+          cmp plastron/buildroot/board/p281/rootfs-overlay/etc/init.d/p281-ssv6051 "$RUNNER_TEMP/p281-ssv6051-start"
           python3 - <<'PY'
           from pathlib import Path
 
