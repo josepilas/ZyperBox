@@ -591,6 +591,10 @@ sandbox with the dev headers the home machine lacked).
   from `d5e6ed257d0a51a3ded233d687b2691532d8ce87`, reusing verified vendor
   payloads from runs 51197905346 and 51109687443. The workflow will run
   both P281 build targets before the corrected artifact can be published.
+  The shared fragment also builds RTL8188EU for USB adapters. The cache
+  guard was extended to clean that external module on Linux changes.
+  Supersede the first dispatch before its image job starts so both
+  external drivers are built against the new kernel.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The

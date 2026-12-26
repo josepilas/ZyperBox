@@ -401,6 +401,10 @@ jobs:
             clean+=(linux-reconfigure)
             linux_changed=true
           fi
+          if [ "$linux_changed" = true ]; then
+            # The shared ZyperOS fragment also builds this external module.
+            clean+=(rtl8188eu-dirclean)
+          fi
           # A post-build hook change only reruns target finalization. The
           # splash needs rebuilding only when its own settings or inputs change.
           old_splash=$(git show "$previous_sha:plastron/buildroot/board/p281/p281.config" | \
