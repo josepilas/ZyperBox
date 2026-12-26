@@ -91,6 +91,10 @@ CONFIG_SND_SOC_SPDIF=y
 CONFIG_SND_SOC_HDMI_CODEC=y
 CONFIG_DRM_DW_HDMI_I2S_AUDIO=y
 
+# GXL firmware consumes the RTC wake interval at power-off. The board
+# must have its VRTC driver before shutdown to clear an unused alarm.
+CONFIG_RTC_DRV_MESON_VRTC=y
+
 # The GXL watchdog (the GXBB one; GXL uses the same), so a start that stops
 # anywhere resets, and plastron's hwdog can pet it from init
 CONFIG_MESON_GXBB_WATCHDOG=y

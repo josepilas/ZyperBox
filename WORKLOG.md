@@ -656,6 +656,23 @@ sandbox with the dev headers the home machine lacked).
   integrated kernel/root, the locally rebuilt DMA-corrected driver, and
   the new official user-facing programs. The freshly built full image
   contains all committed changes; the temporary card probe is separate.
+  The checked TV/Wi-Fi image was staged as the v0.1.2 draft, but the
+  user specifically requires a true Power off and the physical test
+  with the earlier SMC/WFI patch still restarted Android. Added the
+  documented GXL VRTC firmware timer to both board trees, built its
+  driver into Linux, and implemented shutdown alarm programming with
+  an explicit zero for a disabled or expired alarm. This follows the
+  kernel RTC shutdown proposal by Jerome Brunet (2026-12-17) and the
+  vendor P281 SCP's AO_DEBUG_REG2 contract. A queued future alarm can
+  still wake the box; an unused alarm cannot retain a stale interval.
+  This is a likely cause rather than a physically measured timer value.
+  All three patch paths applied cleanly against the 7.1.2 inputs, the
+  modified RTC object compiled ARM64 as a module and built-in, and both
+  DTBs were compiled and checked for `amlogic,meson-vrtc` at register
+  offset 0xa8. Workflow/cache guards and actionlint passed. The release
+  job now retargets an existing draft to the exact source of the new
+  checked build before updating the asset. The current draft remains
+  unpublished until the image with this kernel correction is built.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.

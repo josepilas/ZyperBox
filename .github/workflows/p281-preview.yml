@@ -264,6 +264,7 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
             ':(exclude)plastron/buildroot/board/p281/linux-p281.fragment' \
             ':(exclude)plastron/buildroot/board/p281/patches/linux/0002-amlogic-p281-firmware-power-off.patch' \
+            ':(exclude)plastron/buildroot/board/p281/patches/linux/0003-amlogic-p281-vrtc-poweroff.patch' \
             ':(exclude)plastron/buildroot/board/p281/p281-boot.txt' \
             ':(exclude)plastron/buildroot/board/p281/post-build.sh' \
             ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
@@ -322,7 +323,7 @@ jobs:
                   "CONFIG_SND_SOC_MESON_T9015=", "CONFIG_SND_SOC_SIMPLE_AMPLIFIER=",
                   "CONFIG_SND_SOC_SPDIF=", "CONFIG_DRM_DW_HDMI_I2S_AUDIO=",
                   "CONFIG_PWM=", "CONFIG_PWM_MESON=", "CONFIG_COMMON_CLK_PWM=",
-                  "CONFIG_RESET_GPIO="),
+                  "CONFIG_RESET_GPIO=", "CONFIG_RTC_DRV_MESON_VRTC="),
           }
           def remaining(text, selectors):
               permitted = {selector.removesuffix("=") for selector in selectors}
@@ -699,6 +700,7 @@ jobs:
             gh release create "$TAG" --target "$BUILD_SHA" --draft --prerelease --latest=false \
               --title 'ZyperBox P281/P282 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
           fi
+          gh release edit "$TAG" --target "$BUILD_SHA" --draft=true --prerelease --latest=false
           gh release upload "$TAG" p281-sdcard.img.xz --clobber
           gh release edit "$TAG" --draft=false --prerelease --latest=false \
             --title 'ZyperBox P281/P282 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
