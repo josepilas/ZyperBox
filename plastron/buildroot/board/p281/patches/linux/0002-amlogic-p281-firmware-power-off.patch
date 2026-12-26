@@ -1,0 +1,122 @@
+From: ZyperBox
+Subject: [PATCH] arm64: amlogic: prepare vendor firmware shutdown on P281/P282
+
+The vendor GXL kernel invokes secure-monitor command 0x82000042 with
+argument 1 immediately before PSCI SYSTEM_OFF. The stock GXL U-Boot does
+the same. Its secondary CPU stop routine also parks CPUs in WFI (after
+DSB/ISB), rather than waiting for an event before reaching WFI. Without
+this vendor preparation, Linux can remain on the last screen after a
+power-off once the watchdog is correctly stopped.
+
+Limit both changes to the existing amlogic,p281 machine compatible,
+also used by the supplied P282 tree. Register the shutdown flag before
+the ordinary PSCI power-off handler, and let PSCI finish the power-off
+even if the firmware does not recognize the flag. Preserve the regular
+restart, halt and panic CPU parking policy.
+
+Vendor reference implementation:
+  https://github.com/LibreELEC/linux-amlogic/blob/amlogic-3.14.y/drivers/amlogic/reset/gxbb_poweroff.c
+  https://github.com/LibreELEC/linux-amlogic/blob/amlogic-3.14.y/arch/arm64/kernel/smp.c
+  https://android.googlesource.com/platform/external/u-boot/+/refs/heads/android-tv-s-beta3/arch/arm/cpu/armv8/gxl/bl31_apis.c
+
+---
+diff --git a/drivers/firmware/meson/meson_sm.c b/drivers/firmware/meson/meson_sm.c
+--- a/drivers/firmware/meson/meson_sm.c
++++ b/drivers/firmware/meson/meson_sm.c
+@@ -17,6 +17,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/printk.h>
+ #include <linux/property.h>
++#include <linux/reboot.h>
+ #include <linux/types.h>
+ #include <linux/sizes.h>
+  #include <linux/slab.h>
+@@ -290,11 +291,32 @@
+ 	{ /* sentinel */ },
+ };
+ 
++/*
++ * The GXL vendor kernel and bootloader tell their secure monitor that
++ * SYSTEM_OFF is a shutdown before invoking the normal PSCI function.
++ * Keep PSCI responsible for powering off; this callback only sets the flag.
++ */
++static int meson_p281_prepare_power_off(struct sys_off_data *data)
++{
++	s32 result;
++
++	result = __meson_sm_call(0x82000042, 1, 0, 0, 0, 0);
++	if (result == SMCCC_RET_NOT_SUPPORTED)
++		pr_warn("P281 firmware shutdown flag is unsupported\n");
++
++	/*
++	 * The vendor ABI does not specify other return values. Always allow
++	 * the registered PSCI SYSTEM_OFF handler to run, as the BSP does.
++	 */
++	return NOTIFY_DONE;
++}
++
+ static int __init meson_sm_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	const struct meson_sm_chip *chip;
+ 	struct meson_sm_firmware *fw;
++	int ret;
+ 
+ 	fw = devm_kzalloc(dev, sizeof(*fw), GFP_KERNEL);
+ 	if (!fw)
+@@ -325,6 +347,17 @@
+ 	if (devm_of_platform_populate(dev))
+ 		goto unmap_out_base;
+ 
++	if (of_machine_is_compatible("amlogic,p281")) {
++		ret = devm_register_sys_off_handler(dev, SYS_OFF_MODE_POWER_OFF,
++						SYS_OFF_PRIO_HIGH,
++						meson_p281_prepare_power_off,
++						NULL);
++		if (ret)
++			dev_warn(dev, "cannot register P281 shutdown flag: %d\n", ret);
++		else
++			dev_info(dev, "P281 firmware shutdown preparation enabled\n");
++	}
++
+ 	pr_info("secure-monitor enabled\n");
+ 
+ 	return 0;
+diff --git a/arch/arm64/kernel/smp.c b/arch/arm64/kernel/smp.c
+--- a/arch/arm64/kernel/smp.c
++++ b/arch/arm64/kernel/smp.c
+@@ -78,6 +78,7 @@
+ static bool percpu_ipi_descs __ro_after_init;
+ 
+ static bool crash_stop;
++static bool p281_poweroff_wfi __ro_after_init;
+ 
+ static void ipi_setup(int cpu);
+ 
+@@ -776,6 +777,7 @@
+ 	unsigned int cpu;
+ 	unsigned int this_cpu;
+ 
++	p281_poweroff_wfi = of_machine_is_compatible("amlogic,p281");
+ 	init_cpu_topology();
+ 
+ 	this_cpu = smp_processor_id();
+@@ -867,6 +869,18 @@
+ 
+ 	local_daif_mask();
+ 	sdei_mask_local_cpu();
++
++	/*
++	 * The Amlogic GXL BSP requires secondaries in WFI during power-off.
++	 * cpu_park_loop() first waits for an event (WFE), so it does not
++	 * guarantee WFI. Preserve the vendor sequence on the P281 and P282.
++	 */
++	if (p281_poweroff_wfi && system_state == SYSTEM_POWER_OFF) {
++		dsb(sy);
++		isb();
++		for (;;)
++			wfi();
++	}
+ 	cpu_park_loop();
+ }
+ 

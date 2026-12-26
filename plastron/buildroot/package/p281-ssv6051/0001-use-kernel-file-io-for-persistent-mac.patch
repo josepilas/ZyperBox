@@ -1,0 +1,91 @@
+From: ZyperBox
+Subject: [PATCH] ssv6051: use kernel file I/O for the persistent MAC
+
+The driver directly calls file_operations.read/write with kernel buffers.
+On Linux 7.1.2 exFAT implements only read_iter/write_iter, so creating the
+MAC file succeeds and the following NULL write callback faults. Use the
+kernel_read/kernel_write API, pass the requested file mode, and serialize
+MACs in the fixed-width colon format the parser expects.
+
+---
+diff --git a/ssv6051-1.0/smac/efuse.c b/ssv6051-1.0/smac/efuse.c
+--- a/ssv6051-1.0/smac/efuse.c
++++ b/ssv6051-1.0/smac/efuse.c
+@@ -16,5 +16,6 @@
+ 
+ #include <linux/etherdevice.h>
++#include <linux/hex.h>
+ #include <ssv6200.h>
+ #include "efuse.h"
+ 
+@@ -21,7 +21,7 @@
+ struct file *openFile(char *path, int flag, int mode)
+ {
+ 	struct file *fp = NULL;
+-	fp = filp_open(path, flag, 0);
++	fp = filp_open(path, flag, mode);
+ 	if (IS_ERR(fp))
+ 		return NULL;
+ 	else
+@@ -30,10 +30,7 @@
+ 
+ int readFile(struct file *fp, char *buf, int readlen)
+ {
+-	if (fp->f_op && fp->f_op->read)
+-		return fp->f_op->read(fp, buf, readlen, &fp->f_pos);
+-	else
+-		return -1;
++	return kernel_read(fp, buf, readlen, &fp->f_pos);
+ }
+ 
+ int closeFile(struct file *fp)
+@@ -65,14 +62,17 @@
+ 	if (fp != NULL) {
+ 		initKernelEnv();
+ 		memset(buf, 0, 128);
+-		if ((ret = readFile(fp, buf, 128)) > 0) {
+-			parseMac(buf, (uint8_t *) mac_addr);
+-		} else
++		ret = readFile(fp, buf, sizeof(buf) - 1);
++		if (ret > 0) {
++			if (!mac_pton(buf, mac_addr))
++				ret = -EINVAL;
++		}
++		if (ret <= 0)
+ 			pr_err("read file error %d=[%s]\n", ret, path);
+ 		closeFile(fp);
+ 	} else
+ 		pr_err("Read open File fail[%s]!!!! \n", path);
+-	return ret;
++	return ret > 0;
+ }
+ 
+ static int write_mac_to_file(u8 * mac_path, u8 * mac_addr)
+@@ -80,17 +80,20 @@
+ 	char buf[128];
+ 	struct file *fp = NULL;
+ 	int ret = 0, len;
+-	fp = openFile(mac_path, O_WRONLY | O_CREAT, 0640);
++	fp = openFile(mac_path, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+ 	if (fp != NULL) {
+ 		initKernelEnv();
+-		memset(buf, 0, 128);
+-		sprintf(buf, "%x:%x:%x:%x:%x:%x", mac_addr[0], mac_addr[1],
+-			mac_addr[2], mac_addr[3], mac_addr[4], mac_addr[5]);
+-		len = strlen(buf) + 1;
+-		fp->f_op->write(fp, (char *)buf, len, &fp->f_pos);
++		len = scnprintf(buf, sizeof(buf), "%02x:%02x:%02x:%02x:%02x:%02x\n",
++			mac_addr[0], mac_addr[1], mac_addr[2],
++			mac_addr[3], mac_addr[4], mac_addr[5]);
++		ret = kernel_write(fp, buf, len, &fp->f_pos);
++		if (ret != len)
++			pr_err("write MAC file failed %d=[%s]\n", ret, mac_path);
+ 		closeFile(fp);
+-	} else
++	} else {
+ 		pr_err("Write open File fail!!!![%s] \n", mac_path);
++		ret = -EIO;
++	}
+ 	return ret;
+ }
+ 

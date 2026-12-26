@@ -258,6 +258,7 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/boot-slots.cmd' \
             ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
             ':(exclude)plastron/buildroot/board/p281/linux-p281.fragment' \
+            ':(exclude)plastron/buildroot/board/p281/patches/linux/0002-amlogic-p281-firmware-power-off.patch' \
             ':(exclude)plastron/buildroot/board/p281/p281-boot.txt' \
             ':(exclude)plastron/buildroot/board/p281/post-build.sh' \
             ':(exclude)plastron/buildroot/board/p281/post-image.sh' \
@@ -389,12 +390,16 @@ jobs:
           fi
           old_linux_config=$(git show "$previous_sha:plastron/buildroot/configs/p281_defconfig" | grep '^BR2_LINUX_KERNEL_')
           current_linux_config=$(grep '^BR2_LINUX_KERNEL_' plastron/buildroot/configs/p281_defconfig)
-          if [ "$old_linux_config" != "$current_linux_config" ]; then
+          linux_changed=false
+          if [ "$old_linux_config" != "$current_linux_config" ] || ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/patches/linux; then
+            # Kernel patches are applied to freshly extracted sources.
             clean+=(linux-dirclean)
+            linux_changed=true
           elif ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/board/p281/linux-p281.fragment; then
             # Buildroot's kconfig-package target merges the fragments again,
             # rebuilds and installs Linux, retaining unchanged Kbuild objects.
             clean+=(linux-reconfigure)
+            linux_changed=true
           fi
           # A post-build hook change only reruns target finalization. The
           # splash needs rebuilding only when its own settings or inputs change.
@@ -417,7 +422,8 @@ jobs:
             clean+=(diatom-dirclean)
           fi
           if git cat-file -e "$previous_sha:plastron/buildroot/package/p281-ssv6051/Config.in" && \
-             ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/p281-ssv6051; then
+             { [ "$linux_changed" = true ] || ! git diff --quiet "$previous_sha" HEAD -- plastron/buildroot/package/p281-ssv6051; }; then
+            # Rebuild the external module against the current kernel as well.
             clean+=(p281-ssv6051-dirclean)
           fi
           if git cat-file -e "$previous_sha:plastron/buildroot/package/p281-audio/Config.in" && \

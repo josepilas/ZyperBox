@@ -566,6 +566,48 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-26** (session 18 continued after power interruption): the
+  actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
+  Vendor GXL Linux and U-Boot prepare shutdown with SMC `0x82000042(1)`
+  before PSCI SYSTEM_OFF and place stopped secondary CPUs in WFI. Added a
+  P281/P282-specific kernel patch implementing those steps and verified a
+  clean application against Linux 7.1.2. Actual shutdown remains untested.
+  The preview workflow now cleans patched Linux sources and rebuilds the
+  external SSV6051 module when Linux or the module changes. The vendor and
+  cache compatibility guard checks and actionlint passed.
+  Factory U-Boot diagnostics are opt-in via `zyfact.req`; they capture the
+  boot-policy variables and saveenv result, with a mainline FAT fallback
+  for vendor builds without fatwrite. Six diagnostic cases, six existing
+  factory policy cases and seven mainline boot cases passed in U-Boot
+  sandbox. Backed up and updated the three boot scripts on the MXQ's
+  P281BOOT partition, verified their hashes, preserved P282 selection and
+  slot state, and placed the one-byte diagnostic request. The next AV boot
+  will collect information to identify the remaining automatic boot failure.
+
+- **2026-12-25** (session 18, resumed after another power loss): physical
+  retest confirms both launcher and game sound now work perfectly. The
+  watchdog stop parameter prevents the unintended Android restart, but the
+  box remains on its final Linux screen rather than powering down. Cold
+  boot still requires the AV button. The factory environment needs to be
+  measured before changing the boot policy further. SSV6051 binds to
+  SDIO `3030:3030` at 3.79 seconds but the full returned kernel log proves
+  a NULL function call in `write_mac_to_file` (PC 0x0, LR in ssv6051),
+  leaving an empty MAC file on the exFAT data partition. Linux 7.1.2 exFAT
+  exposes `read_iter`/`write_iter`, not the old direct read/write callbacks
+  the driver used. The package patch uses `kernel_read` and `kernel_write`,
+  the requested creation mode, canonical two-digit hexadecimal MACs and
+  validates parsing. The rebuilt ARM64 module has SHA256
+  `1d2a4f03e417d5023f46c363377750646e1a8b1f88a11569ee1afa132331ca44`
+  and all 147 imports verified as actual kernel export-table entries in
+  the installed Image. Physical retest pending.
+  Official build [51197905346](https://github.com/josepilas/ZyperBox/actions/runs/51197905346)
+  from `b228412` completed successfully, including FIP, kernel, image and
+  cache. Its downloaded xz SHA256 is
+  `5c1878237cf8ec21db4d020dab31c6e792c5e7dade5d3e9b1690652daa6b6d04`.
+  This artifact predates the SSV6051 MAC fix, so the corrective release
+  will target the subsequent patched build. The original published
+  `v0.1.0` remains unchanged.
+
 - **2026-12-22** (session 17, physical follow-up): the user confirms the
   new Game/Menu actions are reachable. Power off restarts Android rather
   than staying off. Super Mario World visibly runs and responds, but the

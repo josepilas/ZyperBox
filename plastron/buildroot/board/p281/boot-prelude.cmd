@@ -12,6 +12,21 @@
 # boots a P282, so the P281 is the default.
 setenv kernel_addr_r 0x08080000
 setenv fdt_addr_r 0x08008000
+# An explicitly requested factory diagnostic survives chainloading even
+# when the vendor's U-Boot lacks FAT write support. The header magic and
+# request file must both be present; consume the marker in RAM afterward.
+if load ${devtype} ${devnum}:${distro_bootpart} 0x07004000 /zyfact.req 1; then
+	if itest.l *0x07000000 == 0x3146595a; then
+		if itest.l *0x07000018 != 1; then
+			if fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x07000000 /zyfact.bin 0x2200; then
+				echo "ZyperBox: wrote factory boot diagnostic"
+			else
+				echo "ZyperBox: failed to write factory boot diagnostic"
+			fi
+		fi
+		mw.l 0x07000000 0
+	fi
+fi
 # The kernel's P281/P282 tree aliases mmc0 to the SD controller at
 # d0072000 and mmc1 to the internal eMMC controller at d0074000. These are
 # Linux aliases, not the factory U-Boot's controller numbers. A NAND box
