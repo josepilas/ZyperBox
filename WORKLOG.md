@@ -636,6 +636,26 @@ sandbox with the dev headers the home machine lacked).
   `v0.1.2-p281-preview`, reusing the latest validated vendor payloads. The
   image will be verified before release publication; the power timer test
   may require a further kernel correction.
+  Run 51985479658 successfully built its FIP and SD image and uploaded
+  the checked artifact. Logs confirm the new SSV6051 patch was applied
+  and the module and TV launcher rebuilt. Independent extraction confirms
+  the compressed file checksum, layout/FIP, all 52 kernel fragment
+  settings, updated boot diagnostics, patched module imports, and TV fit
+  and navigation markers in the actual compiled seed programs. The xz
+  is 345485508 bytes, SHA256
+  `2287b41a0680b40db07027f1ba2a99ae29beceace44f318df0813111e54ff8a4`;
+  raw image SHA256
+  `03e00fe32210a986a809a9eb8e1efa280e7047713350c97bd7c2c1b59cabc97d`.
+  The MXQ card already has the DMA-fixed module, matching shutdown kernel,
+  and updated factory diagnostics. Installed the verified official
+  `zyperos.elf`, `diatom` and `zyhome` binaries into its data payload with
+  individual backups and hash readback; updated their manifest entries,
+  SHA256 `d97cdc231700462dda105734cfc4c5ee09217670517ee9b924a084da06426211`.
+  The temporary power probe remains installed for the next physical test.
+  The resulting card is a test installation composed of the verified
+  integrated kernel/root, the locally rebuilt DMA-corrected driver, and
+  the new official user-facing programs. The freshly built full image
+  contains all committed changes; the temporary card probe is separate.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
