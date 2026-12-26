@@ -627,6 +627,15 @@ sandbox with the dev headers the home machine lacked).
   fit/remote validation follows the official build.
   The maintainer was asked to test the new Wi-Fi module and shutdown
   diagnostic before the next image is finalized.
+  Native menu and device checks pass, including the actual TV Display tab,
+  overscan geometry, controller replacement and emergency navigation input.
+  The ARM64 launcher sources passed syntax checking and zyhome linked.
+  Dispatched
+  [51985479658](https://github.com/josepilas/ZyperBox/actions/runs/51985479658)
+  from `c551c21d2a23aa32107579a2f923082c874566d5` for
+  `v0.1.2-p281-preview`, reusing the latest validated vendor payloads. The
+  image will be verified before release publication; the power timer test
+  may require a further kernel correction.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
