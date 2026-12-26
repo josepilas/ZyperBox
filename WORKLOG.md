@@ -610,6 +610,24 @@ sandbox with the dev headers the home machine lacked).
   The P282 board selection, slot metadata, data partition and firmware
   pair are intact. Requested Wi-Fi association and factory-boot diagnostic
   retest; the integrated kernel from the official build is still pending.
+  The replacement official build finished both make targets. Its log
+  confirms a fresh Linux 7.1.2 patch application, RTL8188EU rebuild and
+  installation, and SSV6051 MAC I/O patch application and module install.
+  The checked image artifact was downloaded, its xz checksum and integrity
+  verified, and the raw image's partition layout and FIP signature checked.
+  All 52 kernel fragment settings match. The actual Image contains the
+  new firmware shutdown handler and the boot scripts contain the opt-in
+  factory diagnostics. The packaged SSV6051 module imports the new
+  `kernel_read`, `kernel_write` and `mac_pton` functions. Verified exact
+  startup scripts and extracted the seed binaries. The compressed image is
+  345500476 bytes, SHA256
+  `69636f83dac4ac70df19d10229e1add265b93797cb8cb8f08bbf8dc846f508f6`.
+  Raw SHA256
+  `958bed9f403d51c3a0e77c2d662a649c1ec78088cf6baccda2e3dad2297494b4`,
+  root A SHA256
+  `7724ca481abd460111a3ec986a586aea0bc75428ed000c06f4230db67479c733`.
+  The SD card has been disconnected for the physical Wi-Fi test; the
+  integrated shutdown kernel is ready to install once the card returns.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The
