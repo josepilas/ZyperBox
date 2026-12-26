@@ -599,6 +599,17 @@ sandbox with the dev headers the home machine lacked).
   [51946146812](https://github.com/josepilas/ZyperBox/actions/runs/51946146812)
   from `4945904`; cancellation of run 51946003089 was requested before
   the image job began.
+  The interrupted interim Wi-Fi image assembly was recovered and
+  verified: its full SHA256 is
+  `fd357011325907128a080696986706b2fa7daae7b82af6e8420ec5c578ed427e`.
+  Filesystem inventory comparison proves that only `extra/ssv6051.ko`
+  changed; depmod files and bytes outside root A are identical. The prior
+  root A was backed up and its known SHA256 checked on the physical card.
+  Installed the 512 MiB root A and verified its full readback SHA256
+  `4b6e23e592be1147ca6fc77ec637a7dbe541705667262939f84c153a5a14ce53`.
+  The P282 board selection, slot metadata, data partition and firmware
+  pair are intact. Requested Wi-Fi association and factory-boot diagnostic
+  retest; the integrated kernel from the official build is still pending.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The
