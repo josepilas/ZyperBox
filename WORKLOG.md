@@ -707,6 +707,10 @@ sandbox with the dev headers the home machine lacked).
   concurrency, keeping all release jobs serialized with each other.
   The pending final dispatch can now be superseded without waiting for
   the unrelated checkpoint archive.
+  Canceled the pending run 51988382719 and dispatched independent
+  [51990092957](https://github.com/josepilas/ZyperBox/actions/runs/51990092957)
+  from `050934dc1d4bf16ff24f9d0b282fd94298339ea9`. This is the new
+  v0.1.2 publishing run with the verified final VRTC kernel source.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
