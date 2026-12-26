@@ -696,6 +696,11 @@ sandbox with the dev headers the home machine lacked).
   The official image builds VRTC in and does not require those local
   diagnostic files. Requested another combined Wi-Fi and real power-off
   test; physical results remain outstanding.
+  The intermediate TV build had already uploaded its verified artifact,
+  but its optional Buildroot cache archive held the final release run in
+  the concurrency queue for approximately 20 minutes. Requested cancellation
+  of run 51985479658 after product upload so run 51988382719 can proceed
+  using the previous successful build cache and the verified vendor artifacts.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
