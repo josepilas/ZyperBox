@@ -31,7 +31,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: p281-preview-${{ inputs.diagnose_ds && 'diagnostic' || 'image' }}
+  # Release builds run independently of a nonpublishing checkpoint job.
+  # Releases themselves remain serialized to keep draft and tag writes safe.
+  group: p281-preview-${{ inputs.diagnose_ds && 'diagnostic' || inputs.publish_preview && 'release' || 'image' }}
   cancel-in-progress: false
 
 defaults:

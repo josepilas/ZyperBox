@@ -701,6 +701,12 @@ sandbox with the dev headers the home machine lacked).
   the concurrency queue for approximately 20 minutes. Requested cancellation
   of run 51985479658 after product upload so run 51988382719 can proceed
   using the previous successful build cache and the verified vendor artifacts.
+  The cancellation and force-cancellation requests still left the
+  intermediate cache job running and the final build pending. Separated
+  publishing builds from nonpublishing checkpoint jobs in workflow
+  concurrency, keeping all release jobs serialized with each other.
+  The pending final dispatch can now be superseded without waiting for
+  the unrelated checkpoint archive.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
