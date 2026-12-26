@@ -583,6 +583,14 @@ sandbox with the dev headers the home machine lacked).
   P281BOOT partition, verified their hashes, preserved P282 selection and
   slot state, and placed the one-byte diagnostic request. The next AV boot
   will collect information to identify the remaining automatic boot failure.
+  The two patched kernel objects also compiled with the ARM64 GCC 13
+  toolchain. Disassembly verifies the shutdown SMC register arguments
+  and the DSB/ISB/WFI branch; both delivered DTBs have the matching
+  compatible. Dispatched full preview build
+  [51946003089](https://github.com/josepilas/ZyperBox/actions/runs/51946003089)
+  from `d5e6ed257d0a51a3ded233d687b2691532d8ce87`, reusing verified vendor
+  payloads from runs 51197905346 and 51109687443. The workflow will run
+  both P281 build targets before the corrected artifact can be published.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The
