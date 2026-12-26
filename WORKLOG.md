@@ -673,6 +673,14 @@ sandbox with the dev headers the home machine lacked).
   job now retargets an existing draft to the exact source of the new
   checked build before updating the asset. The current draft remains
   unpublished until the image with this kernel correction is built.
+  Dispatched the full final preview
+  [51988382719](https://github.com/josepilas/ZyperBox/actions/runs/51988382719)
+  from `01061de3744add87443e47b55eb3ed4c8479bf9d`, reusing the verified
+  vendor artifacts from the two prior runs. The workflow will rebuild
+  Linux and both external radio drivers, run both P281 make targets,
+  check the resulting artifact, and publish the unstable v0.1.2 release
+  automatically upon success. This also keeps the authorized release
+  moving if the maintainer's computer loses power again.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
