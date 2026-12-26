@@ -628,6 +628,15 @@ sandbox with the dev headers the home machine lacked).
   `7724ca481abd460111a3ec986a586aea0bc75428ed000c06f4230db67479c733`.
   The SD card has been disconnected for the physical Wi-Fi test; the
   integrated shutdown kernel is ready to install once the card returns.
+  Published the corrected unstable prerelease
+  [v0.1.1-p281-preview](https://github.com/josepilas/ZyperBox/releases/tag/v0.1.1-p281-preview).
+  Verified the GitHub asset is uploaded, its digest equals the checked
+  local xz, the release is public and flagged prerelease, and its Git tag
+  resolves to the exact build source
+  `49459048763b768e0078377a3acd5c1c958e9292`. The image includes the FIP
+  from the successful bootloader target. The notes identify the two test
+  boards and the initial preview purpose. Physical Wi-Fi association,
+  power-off and cold-boot behavior remain pending.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The
