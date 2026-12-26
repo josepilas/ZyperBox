@@ -566,6 +566,25 @@ sandbox with the dev headers the home machine lacked).
 
 ## Session log
 
+- **2026-12-26** (session 19, physical Wi-Fi follow-up and TV adaptation):
+  the maintainer confirms Wi-Fi now appears in the menu but the enable
+  operation times out and reports failure. Returned log shows the fixed
+  SSV6051 driver registers wlan0 and creates the 18-byte MAC file. Chip
+  register readback and RF calibration subsequently fail, before network
+  association. Factory diagnostic request was still present but no output
+  file was written. The user reports Power off again leads to Android
+  and explicitly requires real shutdown. The card still contained the
+  pre-shutdown-patch kernel. Installed the verified v0.1.1 root A with
+  backup and full readback SHA256
+  `7724ca481abd460111a3ec986a586aea0bc75428ed000c06f4230db67479c733`,
+  then replaced the boot Image and checked its SHA256
+  `c34118f2a72e7d895ee24c7d5388f0ca978833ce931df85b06ca7b7ea552501d`.
+  Both DTBs already matched the new release and P282 selection and slot
+  state were preserved. Full build 51946146812 finished successfully.
+  This is the first physical test with the shutdown SMC and WFI patch.
+  Requested direct Power off retest before further changes. The user also
+  requests additional UI adaptations suited for a television.
+
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
   Vendor GXL Linux and U-Boot prepare shutdown with SMC `0x82000042(1)`
