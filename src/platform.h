@@ -617,6 +617,10 @@ void plat_backlight_dim(bool dim);   /* required */
  * itself is kept; the launcher puts its table back when it starts again.
  * Nothing where there is no such table. */
 void plat_display_plain(void);   /* optional: nothing */
+/* TV menu picture size, in percent. Zero means the display has no fit
+ * adjustment. A change is applied and saved on the device. */
+int plat_tv_menu_fit(void);   /* optional: 0 */
+bool plat_tv_menu_fit_step(int direction, bool cycle);   /* optional: false */
 /* The player's Screen Colors (MENU > Display > Screen Colors,
  * src/panelgamma.h), each SCREEN_COLORS_RANGE either way of 0, the frame as
  * drawn. The Pixel 2 puts Temperature, Tint, Contrast and Gamma in the

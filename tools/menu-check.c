@@ -11,6 +11,7 @@
  */
 #include "../src/wifi_menu.h"
 #include "../src/sys_menu.h"
+#include "../src/device/p281_tv_fit.h"
 #include "../src/homesys.h"
 #include "../src/game_menu.h"
 #include "../src/controls.h"
@@ -1849,6 +1850,7 @@ static void menu_tabs(void)
 			if (at >= n_all || all[at] != tab[k]) ok = false;
 	}
 	ck(ok && at == n_all, "the tabs, one after another, are every row the device has");
+	u.no_tv_menu_fit = true;
 	m = sys_menu_tab_rows(&u, PT_DISPLAY, tab);
 	ck(m == 12 && tab[0] == PM_APPEARANCE && tab[1] == PM_THEME &&
 	   tab[2] == PM_HOME && tab[3] == PM_ORDER && tab[4] == PM_HOMESYS && tab[5] == PM_NAMES &&
@@ -4091,6 +4093,29 @@ static void option_choices(void)
 	ck(found, "MENU's table reaches the Screensaver row's place");
 }
 
+static void tv_fit_rows(void)
+{
+	sys_ui u = { .tab = PT_DISPLAY, .tv_menu_fit = 90 };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	int n = (sys_menu_build)(&u, rows, &b, &heading);
+	p281_tv_rect r = p281_tv_fit_rect(1280, 720, 90);
+
+	ck(n > 0 && !strcmp(rows[n - 1].label, "TV menu fit") &&
+	   !strcmp(val(&rows[n - 1]), "90%"), "TV fit is last in Display and shows its percentage");
+	u.no_tv_menu_fit = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	ck(!has_label(rows, n, "TV menu fit"), "no fit control on other displays");
+	ck(r.x == 64 && r.y == 36 && r.w == 1152 && r.h == 648,
+	   "ninety percent leaves five percent on each edge");
+	r = p281_tv_fit_rect(1280, 720, 100);
+	ck(!r.x && !r.y && r.w == 1280 && r.h == 720, "full TV menu preserves the original picture");
+	ck(p281_tv_fit_valid(81) == 100 && p281_tv_fit_step(100, 1, false) == 100 &&
+	   p281_tv_fit_step(80, -1, false) == 80 && p281_tv_fit_step(90, -1, false) == 85 &&
+	   p281_tv_fit_step(80, 0, true) == 100, "TV fit validation, endpoints and cycle");
+}
+
 static void software_power_rows(void)
 {
 	sys_ui u = { .tab = PT_SYSTEM };
@@ -4115,6 +4140,7 @@ static void software_power_rows(void)
 int main(void)
 {
 	option_choices();
+	tv_fit_rows();
 	off_state();
 	scanning_state();
 	scanned_state();

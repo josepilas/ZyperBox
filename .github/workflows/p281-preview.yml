@@ -9,9 +9,10 @@ on:
         description: Version to publish after the image passes its checks
         type: choice
         options:
+          - v0.1.2-p281-preview
           - v0.1.1-p281-preview
           - v0.1.0-p281-preview
-        default: v0.1.1-p281-preview
+        default: v0.1.2-p281-preview
       publish_preview:
         description: Publish the checked image as an unstable pre-release
         type: boolean
@@ -143,6 +144,7 @@ jobs:
               ':(exclude)mk/cross.mk'
               ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h'
               ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh'
+              ':(exclude)src/device/p281_tv_fit.h' ':(exclude)res/strings/tv-menu.txt'
               ':(exclude)src/device/p281_power.h' ':(exclude)src/device/p281_profile.c'
               ':(exclude)src/device/profile.h' ':(exclude)src/platform.h' ':(exclude)src/platform_default.c'
               ':(exclude)src/sys_menu.c' ':(exclude)src/sys_menu.h' ':(exclude)src/sysmenu_screen.c'
@@ -254,6 +256,9 @@ jobs:
             ':(exclude)plastron/buildroot/board/p281/p281.config' \
             ':(exclude)plastron/buildroot/board/p281/aml_autoscript.cmd' \
             ':(exclude)plastron/buildroot/board/p281/s905_autoscript.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/factory-diagnostic-start.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/factory-diagnostic-finish.cmd' \
+            ':(exclude)plastron/buildroot/board/p281/factory-chainload.cmd' \
             ':(exclude)plastron/buildroot/board/p281/boot-prelude.cmd' \
             ':(exclude)plastron/buildroot/board/p281/boot-slots.cmd' \
             ':(exclude)plastron/buildroot/board/p281/genimage.cfg' \
@@ -283,6 +288,7 @@ jobs:
             ':(exclude)mk/cross.mk' \
             ':(exclude)src/device/p281.c' ':(exclude)src/device/p281_evdev.h' \
             ':(exclude)src/device/p281_input.h' ':(exclude)sd/p281/device.sh' \
+            ':(exclude)src/device/p281_tv_fit.h' ':(exclude)res/strings/tv-menu.txt' \
             ':(exclude)src/device/p281_power.h' ':(exclude)src/device/p281_profile.c' \
             ':(exclude)src/device/profile.h' ':(exclude)src/platform.h' ':(exclude)src/platform_default.c' \
             ':(exclude)src/sys_menu.c' ':(exclude)src/sys_menu.h' ':(exclude)src/sysmenu_screen.c' \
@@ -664,12 +670,12 @@ jobs:
         working-directory: release
         run: |
           case "$TAG" in
-            v0.1.1-p281-preview|v0.1.0-p281-preview) ;;
+            v0.1.2-p281-preview|v0.1.1-p281-preview|v0.1.0-p281-preview) ;;
             *) echo "Unsupported P281 preview tag: $TAG" >&2; exit 1 ;;
           esac
           sha256sum --check p281-sdcard.img.xz.sha256
           xz --test p281-sdcard.img.xz
-          printf '%s\n' 'Initial preview for testing on the X96 Mini / P281.' > "$RUNNER_TEMP/p281-notes.md"
+          printf '%s\n' 'Initial preview for testing on the MXQ Pro 4K 5G / P282 and X96 Mini / P281.' > "$RUNNER_TEMP/p281-notes.md"
 
           # Never move an existing tag to a different build. A failed
           # publication can resume the draft from this exact workflow SHA.
@@ -691,9 +697,9 @@ jobs:
             }
           else
             gh release create "$TAG" --target "$BUILD_SHA" --draft --prerelease --latest=false \
-              --title 'ZyperBox P281 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
+              --title 'ZyperBox P281/P282 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
           fi
           gh release upload "$TAG" p281-sdcard.img.xz --clobber
           gh release edit "$TAG" --draft=false --prerelease --latest=false \
-            --title 'ZyperBox P281 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
+            --title 'ZyperBox P281/P282 preview (unstable)' --notes-file "$RUNNER_TEMP/p281-notes.md"
           gh release view "$TAG" --json url,isDraft,isPrerelease,tagName

@@ -11,8 +11,21 @@ BOARD=$(CDPATH= cd -- "$(dirname "$0")/../buildroot/board/p281" && pwd)
 
 [ -s "$UBOOT" ] || { echo "No source-built raw U-Boot: $UBOOT" >&2; exit 1; }
 mkdir -p "$OUTPUT"
-"$MKIMAGE" -A arm -O linux -T script -C none -n "ZyperBox GXL SD entry" \
-	-d "$BOARD/aml_autoscript.cmd" "$OUTPUT/aml_autoscript"
-"$MKIMAGE" -A arm -O linux -T script -C none -n "ZyperBox GXL SD boot" \
-	-d "$BOARD/s905_autoscript.cmd" "$OUTPUT/s905_autoscript"
+# Both factory paths can be selected by vendor U-Boot variants. Capture
+# the same bounded diagnostic from each, but only aml_autoscript installs
+# the known cold-boot policy. Entry IDs distinguish the paths in zyfact.bin.
+for script in aml_autoscript s905_autoscript; do
+	case "$script" in
+		aml_autoscript) entry=1; name="ZyperBox GXL SD entry" ;;
+		s905_autoscript) entry=2; name="ZyperBox GXL SD boot" ;;
+	esac
+	source="$OUTPUT/$script.cmd"
+	{
+		cat "$BOARD/factory-diagnostic-start.cmd"
+		printf 'mw.l 0x0700001c %s\n' "$entry"
+		cat "$BOARD/$script.cmd" "$BOARD/factory-diagnostic-finish.cmd" "$BOARD/factory-chainload.cmd"
+	} > "$source"
+	"$MKIMAGE" -A arm -O linux -T script -C none -n "$name" -d "$source" "$OUTPUT/$script"
+	rm "$source"
+done
 cp "$UBOOT" "$OUTPUT/u-boot.ext"

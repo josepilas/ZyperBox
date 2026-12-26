@@ -62,6 +62,8 @@ PLAT_DEFAULT void plat_brightness_lift(int lift) { (void)lift; }
 /* No backlight value to hand to another program */
 PLAT_DEFAULT int plat_brightness_raw(int level) { (void)level; return -1; }
 PLAT_DEFAULT void plat_display_plain(void) { }
+PLAT_DEFAULT int plat_tv_menu_fit(void) { return 0; }
+PLAT_DEFAULT bool plat_tv_menu_fit_step(int direction, bool cycle) { (void)direction; (void)cycle; return false; }
 PLAT_DEFAULT void plat_screen_colors(const screen_colors *c, bool keep) { (void)c; (void)keep; }
 PLAT_DEFAULT void plat_screen_colors_tick(bool now) { (void)now; }
 PLAT_DEFAULT bool plat_screen_saturation_here(void) { return false; }

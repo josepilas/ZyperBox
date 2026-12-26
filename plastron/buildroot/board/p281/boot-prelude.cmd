@@ -13,19 +13,25 @@
 setenv kernel_addr_r 0x08080000
 setenv fdt_addr_r 0x08008000
 # An explicitly requested factory diagnostic survives chainloading even
-# when the vendor's U-Boot lacks FAT write support. The header magic and
-# request file must both be present; consume the marker in RAM afterward.
-if load ${devtype} ${devnum}:${distro_bootpart} 0x07004000 /zyfact.req 1; then
-	if itest.l *0x07000000 == 0x3146595a; then
-		if itest.l *0x07000018 != 1; then
-			if fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x07000000 /zyfact.bin 0x2200; then
-				echo "ZyperBox: wrote factory boot diagnostic"
-			else
-				echo "ZyperBox: failed to write factory boot diagnostic"
-			fi
-		fi
-		mw.l 0x07000000 0
+# when the vendor U-Boot lacks FAT write support. Write our own bounded
+# report (zyline.bin), leaving the vendor's direct zyfact.bin intact.
+# A missing handoff is recorded distinctly from a successful handoff.
+mw.l 0x07004000 0
+if load ${devtype} ${devnum}:${distro_bootpart} 0x07004000 /zyfact.req 0x200 && itest.b *0x07004000 == 0x31; then
+	if itest.l *0x07000000 != 0x3146595a; then
+		mw.l 0x07000000 0 0x880
+		mw.l 0x07000000 0x3146595a
+		mw.l 0x07000004 8
+		mw.l 0x07000018 3
+		mw.l 0x0700001c 3
+		echo "ZyperBox: no factory diagnostic handoff"
 	fi
+	if fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x07000000 /zyline.bin 0x2200; then
+		echo "ZyperBox: wrote mainline boot diagnostic"
+	else
+		echo "ZyperBox: failed to write mainline boot diagnostic"
+	fi
+	mw.l 0x07000000 0
 fi
 # The kernel's P281/P282 tree aliases mmc0 to the SD controller at
 # d0072000 and mmc1 to the internal eMMC controller at d0074000. These are

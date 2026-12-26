@@ -584,6 +584,49 @@ sandbox with the dev headers the home machine lacked).
   This is the first physical test with the shutdown SMC and WFI patch.
   Requested direct Power off retest before further changes. The user also
   requests additional UI adaptations suited for a television.
+  The retest with the integrated shutdown kernel again restarted Android.
+  The returned boot log proves the P281 firmware shutdown handler
+  registered, the watchdog stop option reached Linux, and the launcher
+  requested the power-off command rather than its Android restart path.
+  The user sees the Linux shutdown screen followed seconds later by
+  Android. GXL vendor SCP code reads AO_DEBUG_REG2 (0xc81000a8) for its
+  automatic wake interval. Linux's GXL device tree supplies no VRTC node,
+  so the physical card now has a temporary board-guarded diagnostic that
+  reads this register and, if a valid nonzero timer is present, clears and
+  verifies it before the normal power-off. It also saves the request flags
+  and watchdog state. This is a measured hypothesis; the timer value and
+  actual standby behavior are still to be returned. The vendor source
+  and upstream RTC shutdown discussion document this firmware interface.
+  The new Wi-Fi log shows all-zero eFuse identification, scratch-register
+  readback failure, and 100 failed RF calibration iterations. The driver's
+  register write used a stack array as an SDIO CMD53 DMA buffer, which
+  violates the DMA API and is especially broken with VMAP_STACK enabled.
+  The package now allocates a device-managed DMA-aligned buffer, writes
+  the little-endian address/value pair under the existing SDIO host claim,
+  and preserves the eight-byte transport. The local module was compiled
+  and all 148 imports were verified in the integrated kernel export table.
+  Its stripped SHA256 is
+  `4fb6543165a28c3ba28552ca76bd4b073f6bdb1751fb49845a966350330575df`.
+  Repacked and checked the integrated root inventory: only that module
+  changed, and all bytes outside root A remained identical. Installed
+  after a verified backup, with full physical root A readback SHA256
+  `ae88d11da47ef706b8685e0d362b1af1c4966339c358a758bd222eb08b4f9deb`.
+  Factory diagnostics now share the capture on both vendor entry scripts.
+  The independent mainline report records if no vendor handoff was seen;
+  the previous card produced no report. Eleven diagnostic, six policy,
+  and seven mainline FAT sandbox scenarios passed. Copied the three
+  checked scripts on the physical card and preserved the diagnostic request.
+  Implemented Display > TV menu fit, centered from 100 to 80 percent
+  in five-percent steps, with the video underlay scaled with the canvas.
+  Navigation keyboards/remotes with directional, confirm and cancel keys
+  now work in the launcher when there is no gamepad; a gamepad takes
+  precedence on attachment. The emergency Home chord supports F1+F2.
+  The changes have device-specific hooks, native menu tests, ARM64
+  syntax checks and a linked ARM64 zyhome helper. The developer device
+  checks and scoped workflow compatibility guards pass. Physical TV
+  fit/remote validation follows the official build.
+  The maintainer was asked to test the new Wi-Fi module and shutdown
+  diagnostic before the next image is finalized.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.

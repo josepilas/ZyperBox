@@ -1,0 +1,75 @@
+From: ZyperBox
+Subject: [PATCH] ssv6051: use DMA-safe memory for SDIO register writes
+
+The P282 probe on Linux 7.1.2 registers the SDIO function but reads an
+empty eFuse identity, fails the scratch register write/readback and
+cannot calibrate the RF PLL. ssv6xxx_sdio_write_reg hands CMD53 a stack
+array. MMC constructs a scatterlist from this address, which must be in
+the direct map, and Meson may map it for descriptor DMA. With VMAP_STACK,
+virt_to_page on the stack does not identify the backing page. The
+write can therefore complete with unrelated data. Kernel DMA API rules
+prohibit stack addresses even without VMAP_STACK.
+
+Allocate a device-managed, DMA-aligned two-word buffer, following the
+SDIO core's separately allocated tmpbuf, and serialize its update with
+the existing host claim. Preserve the single eight-byte register write
+and encode the device's little-endian address/value pair explicitly.
+
+---
+--- a/ssv6051-1.0/hwif/sdio/sdio.c
++++ b/ssv6051-1.0/hwif/sdio/sdio.c
+@@ -72,6 +72,7 @@
+ 	struct device *dev;
+ 	struct platform_device *core;
+ 	struct sk_buff *dma_skb;
++	__le32 *reg_data;
+ #ifdef CONFIG_PM
+ 	struct sk_buff *cmd_skb;
+ #endif
+@@ -197,18 +198,19 @@
+ 	struct ssv6xxx_sdio_glue *glue = dev_get_drvdata(child->parent);
+ 	struct sdio_func *func;
+ 
+-    u32 data[2];
+-
+-    ret_if_not_ready(-1);
+-
+-    func = dev_to_sdio_func(glue->dev);
+-
+-    sdio_claim_host(func);
+-    data[0] = addr;
+-    data[1] = buf;
+-
+-    ret = sdio_memcpy_toio(func, glue->ioport_reg, data, sizeof(data));
+-    sdio_release_host(func);
++	ret_if_not_ready(-1);
++
++	func = dev_to_sdio_func(glue->dev);
++
++	/* CMD53 buffers must be DMA-safe, even with CONFIG_VMAP_STACK.
++	 * The SDIO host claim also serializes use of this two-word buffer.
++	 */
++	sdio_claim_host(func);
++	glue->reg_data[0] = cpu_to_le32(addr);
++	glue->reg_data[1] = cpu_to_le32(buf);
++	ret = sdio_memcpy_toio(func, glue->ioport_reg, glue->reg_data,
++			      2 * sizeof(*glue->reg_data));
++	sdio_release_host(func);
+ 
+ 	return ret;
+ }
+@@ -1000,6 +1002,14 @@
+ 		return -ENOMEM;
+ 	}
+ 
++	/* As with sdio_alloc_func's tmpbuf, allocate separately for DMA. */
++	glue->reg_data = devm_kmalloc(&func->dev, 2 * sizeof(*glue->reg_data),
++				     GFP_KERNEL);
++	if (!glue->reg_data) {
++		kfree(glue);
++		return -ENOMEM;
++	}
++
+ 	ssv6xxx_sdio_status = 1;
+ 	ssv6xxx_low_sdio_clk(func);
+ 

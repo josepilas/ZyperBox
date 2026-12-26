@@ -33,6 +33,7 @@ typedef struct {
 	int fd, notify, dev_watch, input_watch;
 	char directory[PATH_MAX], node[NAME_MAX + 1];
 	unsigned long keys[P281_EVDEV_LONGS(KEY_MAX)];
+	bool navigation;
 	p281_evdev_mapping mapping[4]; /* hat X/Y, left/right analog triggers */
 } p281_evdev;
 
@@ -50,6 +51,7 @@ static inline void p281_evdev_close_pad(p281_evdev *p)
 	if (p->fd >= 0) close(p->fd);
 	p->fd = -1;
 	p->node[0] = '\0';
+	p->navigation = false;
 	memset(p->keys, 0, sizeof p->keys);
 	memset(p->mapping, 0, sizeof p->mapping);
 }
@@ -91,15 +93,75 @@ static inline int p281_evdev_start(p281_evdev *p, const char *dev)
 	return -1;
 }
 
-/* Keep the selected controller until it goes away. Every event node is
- * eligible, with no event-number limit and no name/USB-ID assumption. */
-static inline int p281_evdev_scan(p281_evdev *p)
+/* Besides the Linux gamepad convention, the TV launcher accepts a
+ * navigation keyboard or remote with directional, confirm and back keys.
+ * Consumer-only HID nodes are ineligible. Each logical button has one
+ * advertised source, so a device with both Enter and OK cannot incorrectly
+ * release a held button when the other alias is let go. */
+static inline bool p281_evdev_navigation(const unsigned long *keys)
+{
+	return P281_EVDEV_BIT(keys, KEY_UP) && P281_EVDEV_BIT(keys, KEY_DOWN) &&
+	       P281_EVDEV_BIT(keys, KEY_LEFT) && P281_EVDEV_BIT(keys, KEY_RIGHT) &&
+	       (P281_EVDEV_BIT(keys, KEY_ENTER) || P281_EVDEV_BIT(keys, KEY_OK)) &&
+	       (P281_EVDEV_BIT(keys, KEY_ESC) || P281_EVDEV_BIT(keys, KEY_BACK) ||
+	        P281_EVDEV_BIT(keys, KEY_BACKSPACE));
+}
+
+static inline int p281_evdev_key_code(const p281_evdev *p, int code)
+{
+	static const struct { int button, raw[4]; } bindings[] = {
+		{ BTN_DPAD_UP,    { KEY_UP } },
+		{ BTN_DPAD_DOWN,  { KEY_DOWN } },
+		{ BTN_DPAD_LEFT,  { KEY_LEFT } },
+		{ BTN_DPAD_RIGHT, { KEY_RIGHT } },
+		{ BTN_SOUTH,      { KEY_ENTER, KEY_OK } },
+		{ BTN_EAST,       { KEY_ESC, KEY_BACK, KEY_BACKSPACE } },
+		{ BTN_MODE,       { KEY_F1, KEY_MENU, KEY_HOMEPAGE, KEY_HOME } },
+		{ BTN_TL,         { KEY_PAGEUP, KEY_CHANNELUP, KEY_PREVIOUS } },
+		{ BTN_TR,         { KEY_PAGEDOWN, KEY_CHANNELDOWN, KEY_NEXT } },
+		{ BTN_START,      { KEY_F2, KEY_PLAYPAUSE, KEY_PLAY } },
+		{ BTN_SELECT,     { KEY_F3, KEY_INFO } },
+		{ BTN_WEST,       { KEY_X, KEY_RED } },
+		{ BTN_NORTH,      { KEY_Y, KEY_BLUE } },
+	};
+
+	if (!p->navigation) return code;
+	for (size_t i = 0; i < sizeof bindings / sizeof bindings[0]; i++) {
+		for (size_t j = 0; j < sizeof bindings[i].raw / sizeof bindings[i].raw[0]; j++) {
+			int raw = bindings[i].raw[j];
+
+			if (!raw) break;
+			if (!P281_EVDEV_BIT(p->keys, raw)) continue;
+			if (code == raw) return bindings[i].button;
+			break;
+		}
+	}
+	return -1;
+}
+
+static inline void p281_evdev_select(p281_evdev *p, int fd, const char *name,
+	const unsigned long *keys, bool navigation)
+{
+	p281_evdev_close_pad(p);
+	p->fd = fd;
+	p->navigation = navigation;
+	memcpy(p->keys, keys, sizeof p->keys);
+	snprintf(p->node, sizeof p->node, "%s", name);
+}
+
+/* A gamepad always wins. If one is present it is kept until removal, but
+ * the navigation fallback gives way to a subsequently connected gamepad.
+ * Return 2 for such a replacement so the caller discards held keys from
+ * the old device. Emulator discovery can continue to require gamepads. */
+static inline int p281_evdev_scan_input(p281_evdev *p, bool allow_navigation)
 {
 	DIR *directory;
 	struct dirent *entry;
-	int error = 0, found = 0;
+	int error = 0, found = 0, nav_fd = -1;
+	unsigned long nav_keys[P281_EVDEV_LONGS(KEY_MAX)];
+	char nav_name[NAME_MAX + 1];
 
-	if (p->fd >= 0) return 0;
+	if (p->fd >= 0 && (!allow_navigation || !p->navigation)) return 0;
 	directory = opendir(p->directory);
 	if (!directory) return errno == ENOENT ? 0 : -1;
 	for (;;) {
@@ -117,18 +179,35 @@ static inline int p281_evdev_scan(p281_evdev *p)
 		}
 		fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 		if (fd < 0) continue; /* IN_ATTRIB announces a later permission change. */
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && P281_EVDEV_BIT(keys, BTN_SOUTH)) {
-			p->fd = fd;
-			memcpy(p->keys, keys, sizeof keys);
-			snprintf(p->node, sizeof p->node, "%s", entry->d_name);
-			found = 1;
-			break;
+		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0) {
+			if (P281_EVDEV_BIT(keys, BTN_SOUTH)) {
+				found = p->fd >= 0 ? 2 : 1;
+				p281_evdev_select(p, fd, entry->d_name, keys, false);
+				break;
+			}
+			if (allow_navigation && p->fd < 0 && nav_fd < 0 && p281_evdev_navigation(keys)) {
+				nav_fd = fd;
+				memcpy(nav_keys, keys, sizeof keys);
+				snprintf(nav_name, sizeof nav_name, "%s", entry->d_name);
+				continue;
+			}
 		}
 		close(fd);
 	}
 	closedir(directory);
+	if (nav_fd >= 0) {
+		if (!error && !found) {
+			p281_evdev_select(p, nav_fd, nav_name, nav_keys, true);
+			found = 1;
+		} else close(nav_fd);
+	}
 	if (error) { errno = error; return -1; }
 	return found;
+}
+
+static inline int p281_evdev_scan(p281_evdev *p)
+{
+	return p281_evdev_scan_input(p, false);
 }
 
 /* One batch may contain remove+add for a new controller with the same
@@ -203,7 +282,7 @@ static inline void p281_evdev_axes(p281_evdev *p, bool (*wanted)(int),
 	int code;
 
 	memset(p->mapping, 0, sizeof p->mapping);
-	if (p->fd >= 0 && ioctl(p->fd, EVIOCGBIT(EV_ABS, sizeof bits), bits) < 0)
+	if (p->fd >= 0 && !p->navigation && ioctl(p->fd, EVIOCGBIT(EV_ABS, sizeof bits), bits) < 0)
 		fprintf(stderr, "input: cannot query axes on %s: %s\n", p->node, strerror(errno));
 	for (code = 0; code <= ABS_MAX; code++) {
 		struct input_absinfo value;
@@ -211,7 +290,7 @@ static inline void p281_evdev_axes(p281_evdev *p, bool (*wanted)(int),
 
 		if (!wanted(code) && mapped < 0) continue;
 		if (wanted(code)) axis(code, 0, 0, 0, 0);
-		if (p->fd < 0 || !P281_EVDEV_BIT(bits, code)) continue;
+		if (p->fd < 0 || p->navigation || !P281_EVDEV_BIT(bits, code)) continue;
 		if (ioctl(p->fd, EVIOCGABS(code), &value) < 0) {
 			fprintf(stderr, "input: cannot query axis %d on %s: %s\n", code, p->node, strerror(errno));
 			continue;

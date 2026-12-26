@@ -25,9 +25,10 @@ static inline void zyhome_p281_forget(zyhome_p281 *home)
 
 static inline int zyhome_p281_scan(zyhome_p281 *home)
 {
-	int found = p281_evdev_scan(&home->pad);
+	int found = p281_evdev_scan_input(&home->pad, true);
+	if (found == 2) zyhome_p281_forget(home);
 
-	if (found > 0) fprintf(stderr, "zyhome: gamepad on %s\n", home->pad.node);
+	if (found > 0) fprintf(stderr, "zyhome: %s on %s\n", home->pad.navigation ? "navigation keyboard/remote" : "gamepad", home->pad.node);
 	return found;
 }
 
@@ -36,7 +37,7 @@ static inline int zyhome_p281_start(zyhome_p281 *home, const char *dev)
 	zyhome_p281_forget(home);
 	if (p281_evdev_start(&home->pad, dev) < 0) return -1;
 	if (zyhome_p281_scan(home) < 0) { p281_evdev_stop(&home->pad); return -1; }
-	if (home->pad.fd < 0) fprintf(stderr, "zyhome: waiting for a removable gamepad\n");
+	if (home->pad.fd < 0) fprintf(stderr, "zyhome: waiting for a gamepad or navigation keyboard/remote\n");
 	return 0;
 }
 
@@ -65,7 +66,7 @@ static inline int zyhome_p281_update(zyhome_p281 *home, const dev_input *input, 
 		} else if (home->dropped) {
 			if (event.type == EV_SYN && event.code == SYN_REPORT) home->dropped = false;
 		} else if (event.type == EV_KEY && event.value != 2 &&
-		           (button = zychord_btn_of(input, event.code)) != ZC_NONE) {
+		           (button = zychord_btn_of(input, p281_evdev_key_code(&home->pad, event.code))) != ZC_NONE) {
 			zychord_key(&home->chord, button == ZC_MENU, event.value != 0, now);
 		}
 	}

@@ -51,6 +51,7 @@
 #include <unistd.h>
 #include "p281_evdev.h"
 #include "p281_power.h"
+#include "p281_tv_fit.h"
 
 /* The card mount and payload layout are plastron's datapart and launch.sh
  * contract; device.sh keeps this box's settings in .userdata/p281. */
@@ -69,6 +70,7 @@ static SDL_Renderer *ren;
 static SDL_Texture  *screen_tex;   /* ZyperOS's canvas, 1368x768 */
 static int           drm_fd = -1;  /* SDL's DRM file, for the master handover */
 static int           panel_w, panel_h;
+static int           tv_menu_fit = P281_TV_FIT_MAX;
 static bool          video_shown;  /* the first present took the display */
 static bool          display_lost; /* a game gave it back late */
 static Uint32        display_lost_at;
@@ -163,6 +165,7 @@ bool plat_video_init(void)
 	}
 	panel_w = mode.w;
 	panel_h = mode.h;
+	tv_menu_fit = p281_tv_fit_valid(db_get_int(db_dev(), "tv.menu_fit", P281_TV_FIT_MAX));
 	win = SDL_CreateWindow("ZyperOS", 0, 0, panel_w, panel_h,
 	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
 	if (!win) {
@@ -221,6 +224,27 @@ void plat_video_quit(void)
 
 SDL_Renderer *plat_renderer(void) { return ren; }
 
+int plat_tv_menu_fit(void) { return tv_menu_fit; }
+
+bool plat_tv_menu_fit_step(int direction, bool cycle)
+{
+	int percent = p281_tv_fit_step(tv_menu_fit, direction, cycle);
+
+	if (percent == tv_menu_fit) return false;
+	if (!db_set_int(db_dev(), "tv.menu_fit", percent)) return false;
+	tv_menu_fit = percent;
+	return true;
+}
+
+/* The same centered destination for every part of a composed menu frame.
+ * Black around it gives a TV with overscan room to crop without losing
+ * controls, text or the video layered behind the menu. */
+static SDL_Rect tv_menu_rect(void)
+{
+	p281_tv_rect r = p281_tv_fit_rect(panel_w, panel_h, tv_menu_fit);
+	return (SDL_Rect){ r.x, r.y, r.w, r.h };
+}
+
 /* A video under this frame: plat_video_under. One frame's worth, cleared by
  * the present that shows it. */
 static struct {
@@ -248,19 +272,19 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	SDL_SetRenderDrawBlendMode(ren, mode);
 }
 
-/* The video picture at the panel's own pixels, as the Pixel 2's show_under
- * with no turn: the screen's 1368x768 scaled to the 1280x720 mode is
- * 0.93685..., and its rectangle with it */
+/* The underlay follows the very same stretch and offset as the canvas. */
 static void show_under(void)
 {
-	float s = (float)panel_w / ZYPEROS_SCREEN_W;
-	float w = under.dst.w * s, h = under.dst.h * s;
-	float cx = panel_w / 2.0f + (under.dst.x + under.dst.w / 2.0f) * s - panel_w / 2.0f;
-	float cy = panel_h / 2.0f + (under.dst.y + under.dst.h / 2.0f) * s - panel_h / 2.0f;
-	SDL_FRect r = { cx - w / 2, cy - h / 2, w, h };
+	SDL_Rect dest = tv_menu_rect();
+	float sx = (float)dest.w / ZYPEROS_SCREEN_W;
+	float sy = (float)dest.h / ZYPEROS_SCREEN_H;
+	SDL_FRect r = { dest.x + under.dst.x * sx, dest.y + under.dst.y * sy,
+	                under.dst.w * sx, under.dst.h * sy };
 
-	SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
+	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 	SDL_RenderClear(ren);
+	SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
+	SDL_RenderFillRect(ren, &dest);
 	if (under.tex)
 		SDL_RenderCopyExF(ren, under.tex, under.src.w > 0 ? &under.src : NULL, &r, 0.0,
 		                  NULL, SDL_FLIP_NONE);
@@ -270,7 +294,7 @@ static void show_under(void)
  * (src/screenfx.h): the Pixel 2's draw_picture with no turn */
 static void draw_picture(bool fx)
 {
-	SDL_Rect dest = { 0, 0, panel_w, panel_h };
+	SDL_Rect dest = tv_menu_rect();
 
 	fx = fx && sfx_on();
 	if (fx && sfx_curved()) sfx_draw_curved(ren, screen_tex, &dest, 0);
@@ -403,15 +427,27 @@ void device_display_take(void)
 static p281_evdev pad = P281_EVDEV_INIT;
 static int dbg_input;
 
-static int input_scan(void)
+static void input_forget(in_state *st)
 {
-	int found = p281_evdev_scan(&pad);
+	plat_menu_forget();
+	if (st) {
+		bool quit = st->quit_requested;
+		memset(st, 0, sizeof *st);
+		st->quit_requested = quit;
+	}
+}
+
+static int input_scan(in_state *st)
+{
+	int found = p281_evdev_scan_input(&pad, true);
 	char name[64] = "";
 
 	if (found < 0) { fprintf(stderr, "input: cannot scan %s: %s\n", pad.directory, strerror(errno)); return -1; }
 	if (!found) return 0;
+	if (found == 2) input_forget(st);
 	ioctl(pad.fd, EVIOCGNAME(sizeof name), name);
-	fprintf(stderr, "input: a gamepad on %s: %s\n", pad.node, name[0] ? name : "(unnamed)");
+	fprintf(stderr, "input: %s on %s: %s\n", pad.navigation ? "a navigation keyboard/remote" : "a gamepad",
+	        pad.node, name[0] ? name : "(unnamed)");
 	p281_evdev_axes(&pad, plat_in_wants_axis, plat_in_axis);
 	return 1;
 }
@@ -426,8 +462,8 @@ bool plat_input_init(void)
 		fprintf(stderr, "input: cannot watch /dev/input: %s\n", strerror(errno));
 		return false;
 	}
-	if (input_scan() < 0) return false;
-	if (pad.fd < 0) fprintf(stderr, "input: no gamepad found; watching for a controller\n");
+	if (input_scan(NULL) < 0) return false;
+	if (pad.fd < 0) fprintf(stderr, "input: watching for a gamepad or navigation keyboard/remote\n");
 	return true;
 }
 
@@ -481,7 +517,7 @@ static void poll_fd(int fd, in_state *st)
 	int error;
 
 	while (fd >= 0 && (length = read(fd, &ev, sizeof ev)) == (ssize_t)sizeof ev) {
-		if (ev.type == EV_ABS) {
+		if (ev.type == EV_ABS && !pad.navigation) {
 			if (dbg_input) fprintf(stderr, "[in] abs=%d val=%d\n", ev.code, ev.value);
 			if (!p281_evdev_absolute(&pad, ev.code, ev.value, st, pad_key))
 				plat_in_abs(ev.code, ev.value);
@@ -489,8 +525,10 @@ static void poll_fd(int fd, in_state *st)
 			plat_in_sync(st);
 		} else if (ev.type == EV_KEY) {
 			if (dbg_input) fprintf(stderr, "[in] code=%d val=%d\n", ev.code, ev.value);
-			plat_in_key(st, ev.code, ev.value);
-			if (dbg_input && dev_button_of_code(&plat_profile()->input, ev.code) == IN_MENU)
+			int code = p281_evdev_key_code(&pad, ev.code);
+			if (code < 0) continue;
+			plat_in_key(st, code, ev.value);
+			if (dbg_input && dev_button_of_code(&plat_profile()->input, code) == IN_MENU)
 				fprintf(stderr, "[in] MENU raw=%d down=%d pressed=%d\n", ev.value,
 				        st->down[IN_MENU], st->pressed[IN_MENU]);
 		}
@@ -500,7 +538,7 @@ static void poll_fd(int fd, in_state *st)
 	plat_in_sync(st);
 	if (fd >= 0 && (error == ENODEV || error == EBADF)) {
 		pad_gone(st);
-		if (input_scan() < 0) st->quit_requested = true;
+		if (input_scan(st) < 0) st->quit_requested = true;
 	} else if (fd >= 0 && error != EAGAIN && error != EINTR) {
 		if (error) fprintf(stderr, "input: read from %s failed: %s; closing the controller\n", pad.node, strerror(error));
 		else fprintf(stderr, "input: short read from %s (%zd bytes); closing the controller\n", pad.node, length);
@@ -528,7 +566,7 @@ void plat_input_poll(in_state *st)
 		st->quit_requested = true;
 	} else {
 		if (changes & P281_EVDEV_REMOVED) pad_gone(st);
-		if ((changes & P281_EVDEV_SCAN) && input_scan() < 0) st->quit_requested = true;
+		if ((changes & P281_EVDEV_SCAN) && input_scan(st) < 0) st->quit_requested = true;
 	}
 	poll_fd(pad.fd, st);
 	plat_power_poll(st);
@@ -555,14 +593,10 @@ void plat_input_wait(unsigned ms)
  * behind for its replacement. Preserve the application's quit request. */
 static void pad_gone(in_state *st)
 {
-	bool quit = st->quit_requested;
-
-	if (pad.fd >= 0) fprintf(stderr, "input: the gamepad went away; looking for another\n");
+	if (pad.fd >= 0) fprintf(stderr, "input: the selected controller went away; looking for another\n");
 	p281_evdev_close_pad(&pad);
-	plat_menu_forget();
+	input_forget(st);
 	p281_evdev_axes(&pad, plat_in_wants_axis, plat_in_axis);
-	memset(st, 0, sizeof *st);
-	st->quit_requested = quit;
 }
 
 /* No power key on the box (the wall switch is the player's): nothing to

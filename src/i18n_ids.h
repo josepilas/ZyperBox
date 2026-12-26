@@ -1884,6 +1884,8 @@ typedef enum {
 	S_TRANSFER_WHY_ROOT,
 	S_TRANSFER_WHY_CONSOLE,
 	S_TRANSFER_WHY_EMPTY,
+	/* res/strings/tv-menu.txt */
+	S_TV_MENU_FIT,
 	/* res/strings/update.txt */
 	S_UPDATE_VALUE_RESTART_UPDATE,
 	S_UPDATE_VALUE_RESTART_BACK,

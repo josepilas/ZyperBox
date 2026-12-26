@@ -32,7 +32,7 @@ static ssize_t fake_read(int, void *, size_t);
 #include "../src/device/p281_input.h"
 #include "../src/inengine.h"
 
-enum { KEYBOARD, WIRED, WIRELESS, BUTTONS_ONLY, OFFSET_TRIGGERS };
+enum { KEYBOARD, WIRED, WIRELESS, BUTTONS_ONLY, OFFSET_TRIGGERS, NAV_KEYBOARD, NAV_REMOTE };
 typedef struct { dev_t dev; ino_t ino; int kind; bool available; } fake_device;
 static fake_device devices[32];
 static int device_count;
@@ -92,6 +92,17 @@ static int fake_ioctl(int fd, unsigned long request, ...)
 	va_end(args);
 	memset(out, 0, _IOC_SIZE(request));
 	if (number == _IOC_NR(EVIOCGBIT(EV_KEY, 0))) {
+		if (device->kind == NAV_KEYBOARD || device->kind == NAV_REMOTE) {
+			bit(out, KEY_UP); bit(out, KEY_DOWN); bit(out, KEY_LEFT); bit(out, KEY_RIGHT);
+			if (device->kind == NAV_KEYBOARD) {
+				bit(out, KEY_ENTER); bit(out, KEY_ESC); bit(out, KEY_F1); bit(out, KEY_F2);
+				bit(out, KEY_PAGEUP); bit(out, KEY_PAGEDOWN); bit(out, KEY_OK);
+			} else {
+				bit(out, KEY_OK); bit(out, KEY_BACK); bit(out, KEY_MENU);
+				bit(out, KEY_CHANNELUP); bit(out, KEY_CHANNELDOWN);
+			}
+			return 0;
+		}
 		bit(out, device->kind == KEYBOARD ? KEY_A : BTN_SOUTH);
 		if (device->kind != KEYBOARD) { bit(out, BTN_MODE); bit(out, BTN_START); }
 		if (device->kind == WIRELESS) {
@@ -101,7 +112,8 @@ static int fake_ioctl(int fd, unsigned long request, ...)
 		return 0;
 	}
 	if (number == _IOC_NR(EVIOCGBIT(EV_ABS, 0))) {
-		if (device->kind != KEYBOARD && device->kind != BUTTONS_ONLY) {
+		if (device->kind != KEYBOARD && device->kind != BUTTONS_ONLY &&
+		    device->kind != NAV_KEYBOARD && device->kind != NAV_REMOTE) {
 			const int codes[] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_HAT0X, ABS_HAT0Y, ABS_Z, ABS_RZ };
 			for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) bit(out, codes[i]);
 		}
@@ -271,8 +283,16 @@ static void home_checks(void)
 	send_event("event102", EV_KEY, BTN_START, 1);
 	assert(zyhome_p281_update(&home, &input, 12100) == 0);
 	assert(zyhome_p281_update(&home, &input, 13100) == 1);
-	p281_evdev_stop(&home.pad);
 	remove_node("event102");
+	assert(zyhome_p281_update(&home, &input, 13200) == 0 && home.pad.fd < 0);
+	node("event103", NAV_KEYBOARD, true);
+	assert(zyhome_p281_update(&home, &input, 13200) == 0 && home.pad.navigation);
+	send_event("event103", EV_KEY, KEY_F1, 1);
+	send_event("event103", EV_KEY, KEY_F2, 1);
+	assert(zyhome_p281_update(&home, &input, 13300) == 0);
+	assert(zyhome_p281_update(&home, &input, 14300) == 1);
+	p281_evdev_stop(&home.pad);
+	remove_node("event103");
 	remove_node("event100");
 	assert(rmdir(input_directory) == 0 && rmdir(dev) == 0);
 	puts("P281 zyhome: no-pad startup, late pairing, held chord, replacement and dropped reports passed");
@@ -329,6 +349,55 @@ static void menu_checks(p281_evdev *pad)
 	menu_key(&test, BTN_MODE, 0);
 	assert(!test.menu_down && test.menu_pressed && test.taps == 2);
 	puts("P281 MENU: actual profile, noisy trigger hold, queued tap and menu-entry flush passed");
+}
+
+static void navigation_checks(void)
+{
+	char dev[] = "/tmp/zyperbox-navigation-XXXXXX";
+	p281_evdev pad = P281_EVDEV_INIT;
+
+	assert(mkdtemp(dev));
+	assert(snprintf(input_directory, sizeof input_directory, "%s/input", dev) < (int)sizeof input_directory);
+	assert(mkdir(input_directory, 0700) == 0);
+	assert(p281_evdev_start(&pad, dev) == 0);
+	node("event1", KEYBOARD, true);
+	node("event2", NAV_KEYBOARD, true);
+	changes(&pad);
+	assert(p281_evdev_scan(&pad) == 0);
+	assert(p281_evdev_scan_input(&pad, true) == 1 && pad.navigation);
+	assert(p281_evdev_key_code(&pad, KEY_UP) == BTN_DPAD_UP);
+	assert(p281_evdev_key_code(&pad, KEY_ENTER) == BTN_SOUTH);
+	assert(p281_evdev_key_code(&pad, KEY_OK) == -1); /* preferred Enter only */
+	assert(p281_evdev_key_code(&pad, KEY_ESC) == BTN_EAST);
+	assert(p281_evdev_key_code(&pad, KEY_F1) == BTN_MODE);
+	assert(p281_evdev_key_code(&pad, KEY_F2) == BTN_START);
+	assert(p281_evdev_key_code(&pad, KEY_PAGEUP) == BTN_TL);
+	assert(p281_evdev_key_code(&pad, KEY_PAGEDOWN) == BTN_TR);
+	assert(p281_evdev_key_code(&pad, KEY_A) == -1);
+	node("event3", WIRED, true);
+	changes(&pad);
+	assert(p281_evdev_scan_input(&pad, true) == 2 && !pad.navigation);
+	assert(p281_evdev_key_code(&pad, BTN_SOUTH) == BTN_SOUTH);
+	remove_node("event3");
+	assert(changes(&pad) & P281_EVDEV_REMOVED);
+	p281_evdev_close_pad(&pad);
+	assert(p281_evdev_scan_input(&pad, true) == 1 && pad.navigation);
+	remove_node("event2");
+	assert(changes(&pad) & P281_EVDEV_REMOVED);
+	p281_evdev_close_pad(&pad);
+	node("event4", NAV_REMOTE, true);
+	changes(&pad);
+	assert(p281_evdev_scan_input(&pad, true) == 1 && pad.navigation);
+	assert(p281_evdev_key_code(&pad, KEY_OK) == BTN_SOUTH);
+	assert(p281_evdev_key_code(&pad, KEY_BACK) == BTN_EAST);
+	assert(p281_evdev_key_code(&pad, KEY_MENU) == BTN_MODE);
+	assert(p281_evdev_key_code(&pad, KEY_CHANNELUP) == BTN_TL);
+	assert(p281_evdev_key_code(&pad, KEY_CHANNELDOWN) == BTN_TR);
+	p281_evdev_stop(&pad);
+	remove_node("event4");
+	remove_node("event1");
+	assert(rmdir(input_directory) == 0 && rmdir(dev) == 0);
+	puts("P281 navigation: keyboard/remote fallback, full gamepad priority and replacement passed");
 }
 
 int main(void)
@@ -411,5 +480,6 @@ int main(void)
 	assert(rmdir(input_directory) == 0 && rmdir(dev) == 0);
 	puts("P281 input: late discovery, receiver mode changes, attrib, removal, replacement, ranges, hats and triggers passed");
 	home_checks();
+	navigation_checks();
 	return 0;
 }

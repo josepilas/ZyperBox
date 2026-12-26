@@ -153,6 +153,7 @@ typedef enum {
 	PM_STRENGTH,
 	PM_SCREEN,
 	PM_NIGHT,
+	PM_TV_MENU_FIT,
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
@@ -340,7 +341,7 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * handler. Beside the rows rather than in them: a field on menu_row would
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
-	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16], tv_fit[16];
 	unsigned char sound[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
@@ -437,6 +438,8 @@ typedef struct {
 	const char *theme;
 	/* No gamma table for Screen Colors here (plat_screen_colors_here): no
 	 * row. Its value otherwise, the look's name; NULL reads Standard. */
+	bool        no_tv_menu_fit; /* the display has no menu fit setting */
+	int         tv_menu_fit; /* percentage, default full screen */
 	bool        no_screen_colors;
 	const char *screen_colors;
 	bool        ra_in;

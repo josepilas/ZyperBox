@@ -68,6 +68,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_screen_colors && r == PM_SCREEN) continue;
 		/* Night Mode where the display has a table for it */
 		if (u->no_night && r == PM_NIGHT) continue;
+		if (u->no_tv_menu_fit && r == PM_TV_MENU_FIT) continue;
 		/* Rumble where there is a motor ZyperOS runs */
 		if (u->no_rumble && r == PM_RUMBLE) continue;
 		/* Sticks where the driver can scale them */
@@ -85,7 +86,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_GAMES;
 	case PM_APPEARANCE: case PM_THEME: case PM_HOME:
 	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
-	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
+	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT: case PM_TV_MENU_FIT:
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
@@ -329,6 +330,7 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_POWER]      = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
+	[PM_TV_MENU_FIT] = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -795,6 +797,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;
 	 * A opens its page, how much and when */
 	full[PM_NIGHT]        = (menu_row){ T(S_SYSMENU_NIGHT_MODE), u->night ? u->night : T(S_MENU_OFF_TITLE), true };
+	snprintf(b->tv_fit, sizeof b->tv_fit, "%d%%", u->tv_menu_fit ? u->tv_menu_fit : 100);
+	full[PM_TV_MENU_FIT]  = (menu_row){ T(S_TV_MENU_FIT), b->tv_fit, true };
 	/* The look: its value the accent's name, both themes' chips before it
 	 * (main.c draws them); A opens the page */
 	/* The whole screen's colors (src/panelgamma.h): its value the look;

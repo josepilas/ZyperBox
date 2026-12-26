@@ -1,0 +1,12 @@
+# Settings for TVs whose overscan hides edges of the on-screen menus.
+
+[tv.menu_fit]
+note = Menu picture size on a TV, percent of the full HDMI picture
+en = TV menu fit
+zh-Hans = 电视菜单适配
+es = Ajuste del menú de TV
+pt-BR = Ajuste do menu na TV
+fr = Taille du menu TV
+de = TV-Menügröße
+it = Adattamento menu TV
+ja = TVメニュー表示範囲

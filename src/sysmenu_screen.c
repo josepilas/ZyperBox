@@ -1161,6 +1161,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.no_sticks = !plat_stick_tuning_here();
 	u.sticks = stickcal_row_value();
 	u.no_screen_colors = !plat_screen_colors_here();
+	u.tv_menu_fit = plat_tv_menu_fit();
+	u.no_tv_menu_fit = !u.tv_menu_fit;
 	u.no_charge_limit = !charge_limit_offered();
 	u.charge_limit = g_charge_limit;
 	u.no_usb_power = !usb_power_offered();
@@ -2773,6 +2775,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		               .no_developer = !dev_offered(),
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
+		               .no_tv_menu_fit = !plat_tv_menu_fit(),
 		               .no_charge_limit = !charge_limit_offered(),
 		               .no_usb_power = !usb_power_offered(),
 		               .no_usb_wait = !usb_wait_row(),
@@ -2838,6 +2841,13 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		g_saver_s = saver_step(g_saver_s, d);
 		saver_save(g_saver_s);
 		return g_saver_s != was ? MENU_CHANGED : MENU_STAY;
+	}
+	/* TV menu fit is a five-step size choice. Left/right set the size;
+	 * A cycles from full-screen down to the smallest safe area and back. */
+	if (sel == PM_TV_MENU_FIT && (d || key == IN_ACCEPT)) {
+		if (!plat_tv_menu_fit_step(d, key == IN_ACCEPT)) return MENU_STAY;
+		redraw_now();
+		return MENU_CHANGED;
 	}
 	/* System Order: the shelves read again in the other order, the cursor
 	 * kept on its system by tag (rescan_all), as File Transfer reads them
@@ -3121,6 +3131,7 @@ void zyperos_menu_for(app *a, int screen)
 		               .no_developer = !dev_offered(),
 		               .no_lights = !plat_side_light_parts(),
 		               .no_screen_colors = !plat_screen_colors_here(),
+		               .no_tv_menu_fit = !plat_tv_menu_fit(),
 		               .no_charge_limit = !charge_limit_offered(),
 		               .no_usb_power = !usb_power_offered(),
 		               .no_usb_wait = !usb_wait_row(),
