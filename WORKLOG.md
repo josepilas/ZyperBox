@@ -681,6 +681,21 @@ sandbox with the dev headers the home machine lacked).
   check the resulting artifact, and publish the unstable v0.1.2 release
   automatically upon success. This also keeps the authorized release
   moving if the maintainer's computer loses power again.
+  While the full kernel build runs, assembled a local hardware test of
+  the same VRTC driver as an ARM64 module for the currently installed
+  7.1.2 kernel (its existing VRTC option was modular). Module vermagic
+  matches and all 14 imports are explicitly exported by the installed
+  kernel. Module SHA256
+  `f98502bfe126ac4ea9c1693444d02a20eaa40b997d8234fdaf08b19264440617`.
+  Added the VRTC node to copies of the actual P281 and P282 card DTBs and
+  compared the decompiled trees to verify no other property changes.
+  Installed both DTBs with backups, added the temporary module to the
+  user's card, and inserted a guarded diagnostic module loader with
+  startup logging. The card has the new TV launcher, repaired Wi-Fi
+  module, and both the kernel RTC driver and diagnostic timer-clear path.
+  The official image builds VRTC in and does not require those local
+  diagnostic files. Requested another combined Wi-Fi and real power-off
+  test; physical results remain outstanding.
 
 - **2026-12-26** (session 18 continued after power interruption): the
   actual MXQ boot log confirms PSCI v0.2 and Meson secure monitor support.
