@@ -595,6 +595,10 @@ sandbox with the dev headers the home machine lacked).
   guard was extended to clean that external module on Linux changes.
   Supersede the first dispatch before its image job starts so both
   external drivers are built against the new kernel.
+  The replacement build is
+  [51946146812](https://github.com/josepilas/ZyperBox/actions/runs/51946146812)
+  from `4945904`; cancellation of run 51946003089 was requested before
+  the image job began.
 
 - **2026-12-25** (session 18, resumed after another power loss): physical
   retest confirms both launcher and game sound now work perfectly. The
